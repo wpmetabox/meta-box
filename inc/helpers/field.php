@@ -3,6 +3,12 @@
  * Field helper functions.
  */
 class RWMB_Helpers_Field {
+	private const TYPE_MAP = [
+		'file_advanced'  => 'media',
+		'plupload_image' => 'image_upload',
+		'url'            => 'text',
+	];
+
 	/**
 	 * Localize a script only once.
 	 * @link https://github.com/rilwis/meta-box/issues/850
@@ -20,25 +26,19 @@ class RWMB_Helpers_Field {
 	}
 
 	public static function get_class( $field ): string {
-		$type  = self::get_type( $field );
+		static $missing = [];
+
+		$type  = $field['type'] ?? 'text';
+		$type  = self::TYPE_MAP[ $type ] ?? $type;
 		$class = 'RWMB_' . RWMB_Helpers_String::title_case( $type ) . '_Field';
 		$class = apply_filters( 'rwmb_field_class', $class, $type );
-		return class_exists( $class ) ? $class : 'RWMB_Input_Field';
-	}
 
-	private static function get_type( $field ): string {
-		$type = $field['type'] ?? 'text';
-		$map  = array_merge(
-			[
-				$type => $type,
-			],
-			[
-				'file_advanced'  => 'media',
-				'plupload_image' => 'image_upload',
-				'url'            => 'text',
-			]
-		);
+		// shortcut: autoload runs only on the first lookup of a class, so a class from a later autoloader is not found. Upgrade if an extension needs that.
+		if ( class_exists( $class, ! isset( $missing[ $class ] ) ) ) {
+			return $class;
+		}
 
-		return $map[ $type ];
+		$missing[ $class ] = true;
+		return 'RWMB_Input_Field';
 	}
 }
