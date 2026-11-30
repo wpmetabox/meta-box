@@ -170,4 +170,22 @@ class IconFieldTest extends WP_UnitTestCase {
 		$post['field'] = wp_slash( wp_json_encode( $data ) );
 		$this->assertSame( 403, $this->ajax( $post ) );
 	}
+
+	public function testCompiledIconsPhpMatchesIconsJson(): void {
+		$php_file = RWMB_DIR . 'css/fontawesome/icons.php';
+		$this->assertFileExists( $php_file );
+
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$json = json_decode( (string) file_get_contents( RWMB_DIR . 'css/fontawesome/icons.json' ), true );
+		$php  = require $php_file;
+
+		$this->assertSame( array_keys( $json ), array_keys( $php ) );
+		foreach ( $json as $key => $icon ) {
+			$this->assertSame( $icon['styles'], $php[ $key ]['styles'] );
+			$this->assertSame( $icon['label'], $php[ $key ]['label'] );
+			foreach ( $icon['styles'] as $style ) {
+				$this->assertSame( $icon['svg'][ $style ]['raw'], $php[ $key ]['svg'][ $style ]['raw'] );
+			}
+		}
+	}
 }

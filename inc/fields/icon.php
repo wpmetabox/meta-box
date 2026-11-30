@@ -143,6 +143,15 @@ class RWMB_Icon_Field extends RWMB_Select_Advanced_Field {
 			return [];
 		}
 
+		// PHP file is only faster than json_decode when opcache caches the array.
+		if (
+			RWMB_DIR . 'css/fontawesome/icons.json' === $field['icon_file']
+			&& function_exists( 'opcache_get_status' )
+			&& ! empty( @opcache_get_status( false )['opcache_enabled'] ) // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		) {
+			return (array) require RWMB_DIR . 'css/fontawesome/icons.php';
+		}
+
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 		$data    = (string) file_get_contents( $field['icon_file'] );
 		$decoded = json_decode( $data, true );
