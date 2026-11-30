@@ -1,6 +1,10 @@
 name: Reusable workflow for releasing Meta Box extensions
 on:
   workflow_call:
+    inputs:
+      composer:
+        type: boolean
+        default: false
     secrets:
       SSH_KEY:
         required: true
@@ -28,10 +32,35 @@ jobs:
           known_hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
       - name: Checkout
         uses: actions/checkout@v2
+      - name: Setup PHP
+        if: inputs.composer
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+      - name: Install Composer dependencies
+        if: inputs.composer
+        run: |
+          composer global config --no-plugins allow-plugins true
+          composer global require liborm85/composer-vendor-cleaner
+          composer install --no-dev --prefer-dist
+          [ -f vendor/autoload.php ] || { echo "vendor/autoload.php is missing"; exit 1; }
       - name: Create zip, upload and notify Slack
         run: |
           name=$(basename -s .git $(git config --get remote.origin.url))
-          git archive -o $name.zip --prefix=$name/ HEAD
+          if [ "${{ inputs.composer }}" = "true" ]; then
+            mkdir -p build
+            git archive --prefix="$name/" HEAD | tar -x -C build
+            for dir in vendor modules; do
+              if [ -d "$dir" ]; then
+                cp -R "$dir" "build/$name/"
+                find "build/$name/$dir" \( -name .git -o -name .DS_Store -o -name .commandcode \) -prune -exec rm -rf {} +
+              fi
+            done
+            ( cd build && zip -rq "../$name.zip" "$name" )
+            rm -rf build
+          else
+            git archive -o $name.zip --prefix=$name/ HEAD
+          fi
           # Tag push: version = tag. Manual re-release on master: version = "Version:" header of the main file, so the zip of that version is overwritten.
           if [ "${{ github.ref_type }}" = tag ]; then
             tag=${{ github.ref_name }}
