@@ -189,9 +189,7 @@ class RWMB_Media_Field extends RWMB_File_Field {
 		// Attach the uploaded images to the post if needed.
 		_prime_post_caches( $new, false, false );
 		$is_cli = defined( 'WP_CLI' ) && WP_CLI;
-		$ids    = array_filter( $new, function ( $id ) use ( $is_cli ) {
-			return 'attachment' === get_post_type( $id ) && ( $is_cli || current_user_can( 'edit_post', $id ) );
-		} );
+		$ids    = array_filter( $new, fn( $id ) => 'attachment' === get_post_type( $id ) && ( $is_cli || current_user_can( 'edit_post', $id ) ) );
 
 		if ( empty( $ids ) ) {
 			return $new;

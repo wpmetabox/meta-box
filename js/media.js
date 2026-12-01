@@ -167,10 +167,8 @@
 			if ( ! this.$input.val() ) {
 				return;
 			}
-			let models = JSON.parse( this.$input.attr( 'data-attachments' ) ).map( function( attachment ) {
-				return wp.media.model.Attachment.create( attachment );
-			} );
-			this.controller.get( 'items' ).add( models );
+			const attachments = JSON.parse( this.$input.attr( 'data-attachments' ) );
+			this.controller.get( 'items' ).add( attachments.map( attachment => wp.media.model.Attachment.create( attachment ) ) );
 		},
 
 		// Creates media list

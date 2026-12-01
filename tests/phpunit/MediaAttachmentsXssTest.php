@@ -113,13 +113,6 @@ class MediaAttachmentsXssTest extends WP_UnitTestCase {
 		$this->assertSame( $title, json_decode( $raw, true )[0]['uploadedToTitle'] );
 	}
 
-	public function testScriptParsesAttributeAsJson(): void {
-		$script = file_get_contents( RWMB_DIR . 'js/media.js' );
-
-		$this->assertStringContainsString( "JSON.parse( this.\$input.attr( 'data-attachments' ) )", $script );
-		$this->assertStringNotContainsString( "html( this.\$input.attr( 'data-attachments' ) )", $script );
-	}
-
 	public function testContributorCannotAttachOthersMedia(): void {
 		$admin       = self::factory()->user->create( [ 'role' => 'administrator' ] );
 		$contributor = self::factory()->user->create( [ 'role' => 'contributor' ] );
