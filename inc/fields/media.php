@@ -142,7 +142,7 @@ class RWMB_Media_Field extends RWMB_File_Field {
 			unset( $attachment['compat'] );
 			$attachments[] = $attachment;
 		}
-		$attributes['data-attachments'] = wp_json_encode( $attachments );
+		$attributes['data-attachments'] = wp_json_encode( $attachments, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_HEX_APOS );
 
 		if ( empty( $attachments ) ) {
 			unset( $attributes['value'] );
@@ -187,10 +187,20 @@ class RWMB_Media_Field extends RWMB_File_Field {
 		}
 
 		// Attach the uploaded images to the post if needed.
+		_prime_post_caches( $new, false, false );
+		$ids = array_filter( $new, fn( $id ) => 'attachment' === get_post_type( $id ) && current_user_can( 'edit_post', $id ) );
+
+		if ( empty( $ids ) ) {
+			return $new;
+		}
+
 		global $wpdb;
-		$ids = implode( ',', $new );
+		$in = implode( ',', $ids );
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$wpdb->query( $wpdb->prepare( "UPDATE $wpdb->posts SET post_parent=%d WHERE post_parent=0 AND ID IN ($ids)", $post_id ) );
+		$wpdb->query( $wpdb->prepare( "UPDATE $wpdb->posts SET post_parent=%d WHERE post_parent=0 AND ID IN ($in)", $post_id ) );
+
+		// The direct query bypasses the post cache.
+		array_map( 'clean_post_cache', $ids );
 
 		return $new;
 	}
