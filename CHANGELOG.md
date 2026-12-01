@@ -1,7 +1,7 @@
 ### Unreleased
 
 - Security: prevent stored XSS via attachment data in media fields and check permissions before attaching media to posts
-- Developers: media fields attach a file to the post only when the current user can edit that file. Code that saves media fields without a logged-in user (WP-CLI, cron) should call `wp_set_current_user()` first, otherwise the IDs are saved but the files stay unattached
+- Developers: media fields attach a file to the post only when the current user can edit that file. WP-CLI is exempt. Other code that saves media fields without a logged-in user (cron, background jobs) should call `wp_set_current_user()` first, otherwise the IDs are saved but the files stay unattached
 
 ### 5.15.6 - 2026-11-28
 
