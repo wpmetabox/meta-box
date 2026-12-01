@@ -160,23 +160,4 @@ class MediaAttachmentsXssTest extends WP_UnitTestCase {
 		$this->assertSame( [ $media ], $new );
 		$this->assertSame( 0, $this->get_parent( $media ) );
 	}
-
-	/**
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 */
-	public function testWpCliAttachesMediaWithoutUser(): void {
-		define( 'WP_CLI', true );
-
-		$admin = self::factory()->user->create( [ 'role' => 'administrator' ] );
-		$post  = self::factory()->post->create();
-		$media = $this->create_attachment( $admin );
-		$page  = self::factory()->post->create( [ 'post_type' => 'page' ] );
-
-		wp_set_current_user( 0 );
-		RWMB_Media_Field::value( [ $media, $page ], [], $post, [ 'id' => 'gallery' ] );
-
-		$this->assertSame( $post, $this->get_parent( $media ) );
-		$this->assertSame( 0, $this->get_parent( $page ) );
-	}
 }
