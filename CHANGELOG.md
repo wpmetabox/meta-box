@@ -1,3 +1,7 @@
+### Unreleased
+
+- Security: prevent stored XSS via attachment data in media fields and check permissions before attaching media to posts
+
 ### 5.15.6 - 2026-11-28
 
 - Security: prevent stored XSS via entity-encoded content in the map info window (#1749)

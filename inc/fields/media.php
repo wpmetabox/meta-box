@@ -142,7 +142,7 @@ class RWMB_Media_Field extends RWMB_File_Field {
 			unset( $attachment['compat'] );
 			$attachments[] = $attachment;
 		}
-		$attributes['data-attachments'] = wp_json_encode( $attachments );
+		$attributes['data-attachments'] = wp_json_encode( $attachments, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_HEX_APOS );
 
 		if ( empty( $attachments ) ) {
 			unset( $attributes['value'] );
@@ -187,8 +187,16 @@ class RWMB_Media_Field extends RWMB_File_Field {
 		}
 
 		// Attach the uploaded images to the post if needed.
+		$ids = array_filter( $new, function ( $id ) {
+			return 'attachment' === get_post_type( $id ) && current_user_can( 'edit_post', $id );
+		} );
+
+		if ( empty( $ids ) ) {
+			return $new;
+		}
+
 		global $wpdb;
-		$ids = implode( ',', $new );
+		$ids = implode( ',', $ids );
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$wpdb->query( $wpdb->prepare( "UPDATE $wpdb->posts SET post_parent=%d WHERE post_parent=0 AND ID IN ($ids)", $post_id ) );
 
