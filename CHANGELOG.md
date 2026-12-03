@@ -5,7 +5,7 @@
 - Fix textarea, wysiwyg and block editor fields breaking HTML when saving: single-quoted attributes and block comment attributes on all WordPress versions, and all quoted attributes and `style` on WordPress 7.2
 - Textarea and wysiwyg fields skip HTML filtering for users who can post unfiltered HTML (admins on single sites), like the post content and the block editor field. Text after a stray `<` (like `x<y`) is now kept for these users
 - Developers: this also applies to `rwmb_set_meta()` when the current user can post unfiltered HTML. When saving data from an external source (an import, an API), filter it with `wp_kses_post()` first, or set a custom `sanitize_callback` for the field. Define `DISALLOW_UNFILTERED_HTML` to always filter HTML
-- Developers: textarea, wysiwyg and block editor fields now save an empty string when the value is not a string or number (for example an array passed to `rwmb_set_meta()`)
+- Developers: textarea and wysiwyg fields now save an empty string when the value is not a string or number (for example an array passed to `rwmb_set_meta()`)
 
 ### 5.15.6 - 2026-11-28
 
