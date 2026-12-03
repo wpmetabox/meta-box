@@ -207,9 +207,10 @@ class RWMB_Sanitizer {
 	/**
 	 * Submitted values are still slashed here (update_metadata() unslashes them later),
 	 * but wp_kses() needs unslashed HTML, otherwise it breaks escaped quotes in attributes.
+	 * wp_filter_post_kses() unslashes, runs kses and slashes again, like core does for post_content.
 	 */
 	private function sanitize_html( $value ): string {
-		return is_scalar( $value ) ? wp_slash( wp_kses_post( wp_unslash( (string) $value ) ) ) : '';
+		return is_scalar( $value ) ? wp_filter_post_kses( (string) $value ) : '';
 	}
 
 	/**
