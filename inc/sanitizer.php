@@ -41,7 +41,7 @@ class RWMB_Sanitizer {
 		$callbacks = [
 			'autocomplete'      => [ $this, 'sanitize_choice' ],
 			'background'        => [ $this, 'sanitize_background' ],
-			'block_editor'      => [ $this, 'sanitize_block_editor' ],
+			'block_editor'      => [ $this, 'sanitize_html' ],
 			'button_group'      => [ $this, 'sanitize_choice' ],
 			'checkbox'          => [ $this, 'sanitize_checkbox' ],
 			'checkbox_list'     => [ $this, 'sanitize_choice' ],
@@ -193,24 +193,21 @@ class RWMB_Sanitizer {
 	}
 
 	/**
-	 * Sanitize block editor field content.
-	 *
-	 * @param mixed $value Submitted value.
-	 * @return string
-	 */
-	private function sanitize_block_editor( $value ): string {
-		$value = (string) $value;
-
-		return current_user_can( 'unfiltered_html' ) ? $value : $this->sanitize_html( $value );
-	}
-
-	/**
 	 * Submitted values are still slashed here (update_metadata() unslashes them later),
 	 * but wp_kses() needs unslashed HTML, otherwise it breaks escaped quotes in attributes.
 	 * wp_filter_post_kses() unslashes, runs kses and slashes again, like core does for post_content.
+	 * Users with unfiltered_html skip kses, like core, so text like `x<y` is kept.
+	 *
+	 * @param mixed $value Submitted value, still slashed.
 	 */
 	private function sanitize_html( $value ): string {
-		return is_scalar( $value ) ? wp_filter_post_kses( (string) $value ) : '';
+		if ( ! is_scalar( $value ) ) {
+			return '';
+		}
+
+		$value = (string) $value;
+
+		return current_user_can( 'unfiltered_html' ) ? $value : wp_filter_post_kses( $value );
 	}
 
 	/**
