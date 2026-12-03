@@ -2,6 +2,8 @@
 
 - Security: prevent stored XSS via attachment data in media fields and check permissions before attaching media to posts
 - Developers: media fields attach a file to the post only when the current user can edit that file. Code that saves media fields without a logged-in user (WP-CLI, cron, background jobs) should call `wp_set_current_user()` first, otherwise the IDs are saved but the files stay unattached
+- Fix textarea, wysiwyg and block editor fields breaking HTML when saving: single-quoted attributes and block comment attributes on all WordPress versions, and all quoted attributes and `style` on WordPress 7.2. Text after a stray `<` (like `x<y`) is still removed by WordPress 7.2's `wp_kses()`
+- Developers: textarea and wysiwyg fields now save an empty string when the value is not a string or number (for example an array passed to `rwmb_set_meta()`)
 
 ### 5.15.6 - 2026-11-28
 

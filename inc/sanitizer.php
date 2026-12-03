@@ -78,12 +78,12 @@ class RWMB_Sanitizer {
 			'taxonomy_advanced' => [ $this, 'sanitize_taxonomy_advanced' ],
 			'text'              => 'sanitize_text_field',
 			'text_list'         => [ $this, 'sanitize_text' ],
-			'textarea'          => 'wp_kses_post',
+			'textarea'          => [ $this, 'sanitize_html' ],
 			'time'              => 'sanitize_text_field',
 			'url'               => [ $this, 'sanitize_url' ],
 			'user'              => [ $this, 'sanitize_object' ],
 			'video'             => [ $this, 'sanitize_object' ],
-			'wysiwyg'           => 'wp_kses_post',
+			'wysiwyg'           => [ $this, 'sanitize_html' ],
 		];
 
 		$type = $field['type'];
@@ -201,7 +201,16 @@ class RWMB_Sanitizer {
 	private function sanitize_block_editor( $value ): string {
 		$value = (string) $value;
 
-		return current_user_can( 'unfiltered_html' ) ? $value : wp_kses_post( $value );
+		return current_user_can( 'unfiltered_html' ) ? $value : $this->sanitize_html( $value );
+	}
+
+	/**
+	 * Submitted values are still slashed here (update_metadata() unslashes them later),
+	 * but wp_kses() needs unslashed HTML, otherwise it breaks escaped quotes in attributes.
+	 * wp_filter_post_kses() unslashes, runs kses and slashes again, like core does for post_content.
+	 */
+	private function sanitize_html( $value ): string {
+		return is_scalar( $value ) ? wp_filter_post_kses( (string) $value ) : '';
 	}
 
 	/**
