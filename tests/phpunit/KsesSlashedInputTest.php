@@ -12,7 +12,7 @@ class KsesSlashedInputTest extends WP_UnitTestCase {
 		$this->sanitizer = new RWMB_Sanitizer();
 		$this->post_id   = self::factory()->post->create();
 
-		// textarea and wysiwyg always run kses, block_editor only for users without unfiltered_html.
+		// Kses runs only for users without unfiltered_html.
 		$this->login( 'author' );
 	}
 
@@ -110,20 +110,21 @@ class KsesSlashedInputTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '<p>ok</p>', $stored );
 	}
 
-	public function testBlockEditorKeepsRawHtmlForUnfilteredHtmlUser(): void {
-		$this->login( 'administrator' );
-		if ( ! current_user_can( 'unfiltered_html' ) ) {
-			$this->markTestSkipped( 'Admin lacks unfiltered_html (multisite or DISALLOW_UNFILTERED_HTML)' );
+	public function testKeepsRawHtmlForUnfilteredHtmlUser(): void {
+		$this->login_as_unfiltered_html_user();
+
+		$html = "if x<y then z\n<!-- wp:html --><script>a(\"x\\y\")</script><a href='x' onclick=\"y()\">z</a><!-- /wp:html -->";
+
+		$keys                 = [ 'kses_textarea', 'kses_wysiwyg', 'kses_block' ];
+		$values               = array_fill_keys( $keys, $html );
+		$values['kses_clone'] = [ $html, "2: $html" ];
+		$this->save( $values );
+
+		foreach ( $keys as $key ) {
+			$this->assertSame( $html, get_post_meta( $this->post_id, $key, true ), $key );
 		}
 
-		$html = "<!-- wp:html --><script>a(\"x\\y\")</script><a href='x' onclick=\"y()\">z</a><!-- /wp:html -->";
-		$this->save( [
-			'kses_block'    => $html,
-			'kses_textarea' => $html,
-		] );
-
-		$this->assertSame( $html, get_post_meta( $this->post_id, 'kses_block', true ) );
-		$this->assertSame( wp_kses_post( $html ), get_post_meta( $this->post_id, 'kses_textarea', true ) );
+		$this->assertSame( [ $html, "2: $html" ], get_post_meta( $this->post_id, 'kses_clone', true ) );
 	}
 
 	/**
@@ -135,6 +136,16 @@ class KsesSlashedInputTest extends WP_UnitTestCase {
 		rwmb_set_meta( $this->post_id, 'kses_textarea', $html );
 
 		$this->assertSame( wp_kses_post( $html ), get_post_meta( $this->post_id, 'kses_textarea', true ) );
+	}
+
+	public function testRwmbSetMetaKeepsRawHtmlForUnfilteredHtmlUser(): void {
+		$this->login_as_unfiltered_html_user();
+
+		$html = "if x<y then z\n<script>a('x')</script><a href='x' onclick=\"y()\">z</a>";
+		$this->meta_box();
+		rwmb_set_meta( $this->post_id, 'kses_textarea', $html );
+
+		$this->assertSame( $html, get_post_meta( $this->post_id, 'kses_textarea', true ) );
 	}
 
 	/**
@@ -149,7 +160,7 @@ class KsesSlashedInputTest extends WP_UnitTestCase {
 	}
 
 	public function testDropsNonScalarValue(): void {
-		foreach ( [ 'textarea', 'wysiwyg' ] as $type ) {
+		foreach ( [ 'textarea', 'wysiwyg', 'block_editor' ] as $type ) {
 			$this->assertSame( '', $this->sanitizer->sanitize( [ '<b>x</b>' ], $this->field( $type ) ), $type );
 		}
 	}
@@ -189,5 +200,12 @@ class KsesSlashedInputTest extends WP_UnitTestCase {
 
 	private function login( string $role ): void {
 		wp_set_current_user( self::factory()->user->create( [ 'role' => $role ] ) );
+	}
+
+	private function login_as_unfiltered_html_user(): void {
+		$this->login( 'administrator' );
+		if ( ! current_user_can( 'unfiltered_html' ) ) {
+			$this->markTestSkipped( 'Admin lacks unfiltered_html (multisite or DISALLOW_UNFILTERED_HTML)' );
+		}
 	}
 }
