@@ -1,11 +1,12 @@
-### Unreleased
+### 5.15.7 - 2026-12-08
 
-- Security: prevent stored XSS via attachment data in media fields and check permissions before attaching media to posts
+- Security: prevent stored XSS via attachment data in media fields and check permissions before attaching media to posts (#1756)
 - Developers: media fields attach a file to the post only when the current user can edit that file. Code that saves media fields without a logged-in user (WP-CLI, cron, background jobs) should call `wp_set_current_user()` first, otherwise the IDs are saved but the files stay unattached
-- Fix textarea, wysiwyg and block editor fields breaking HTML when saving: single-quoted attributes and block comment attributes on all WordPress versions, and all quoted attributes and `style` on WordPress 7.2
-- Textarea and wysiwyg fields skip HTML filtering for users who can post unfiltered HTML (administrators and editors on single sites), like the post content and the block editor field. Text after a stray `<` (like `x<y`) is now kept for these users
+- Fix textarea, wysiwyg and block editor fields breaking HTML when saving: single-quoted attributes and block comment attributes on all WordPress versions, and all quoted attributes and `style` on WordPress 7.2 (#1757)
+- Textarea and wysiwyg fields skip HTML filtering for users who can post unfiltered HTML (administrators and editors on single sites), like the post content and the block editor field. Text after a stray `<` (like `x<y`) is now kept for these users (#1758)
 - Developers: this also applies to `rwmb_set_meta()` when the current user can post unfiltered HTML. When saving data from an external source (an import, an API), filter it with `wp_kses_post()` first, or set a custom `sanitize_callback` for the field. Define `DISALLOW_UNFILTERED_HTML` to always filter HTML
 - Developers: textarea fields, and wysiwyg fields with `raw`, now save an empty string when the value is not a string or number (for example an array passed to `rwmb_set_meta()`)
+- Improve performance: load Font Awesome icons faster and reduce autoloader lookups for missing field classes
 
 ### 5.15.6 - 2026-11-28
 
