@@ -18,6 +18,13 @@ const test = base.test.extend( {
 		await use( errors );
 		base.expect( errors, 'JavaScript errors' ).toEqual( [] );
 	}, { auto: true } ],
+
+	// Block editor helpers from WordPress: editor.insertBlock(), editor.canvas, editor.publishPost()...
+	// Required here, so specs that don't use it don't need the package.
+	editor: async ( { page }, use ) => {
+		const { Editor } = require( '@wordpress/e2e-test-utils-playwright' );
+		await use( new Editor( { page } ) );
+	},
 } );
 
 // Opens the classic "Add New" screen and returns the new post ID.
@@ -32,6 +39,17 @@ const publish = async page => {
 	await page.locator( '#message.updated' ).waitFor();
 };
 
+// Opens the block editor "Add New" screen without the welcome guide.
+const newBlockPost = async ( page, editor, postType = 'post' ) => {
+	await page.goto( `/wp-admin/post-new.php?post_type=${ postType }` );
+	await editor.setPreferences( 'core/edit-post', { welcomeGuide: false } );
+};
+
+// Creates a published post with wp-cli (e.g. a post to connect to), marked so the cleanup deletes it. Returns its ID.
+const createPost = ( postType = 'mb_e2e', title = 'E2E post' ) => Number( wp(
+	'post', 'create', `--post_type=${ postType }`, `--post_title=${ title }`, '--post_status=publish', '--meta_input={"_mb_e2e":1}', '--porcelain'
+) );
+
 const getMeta = ( postId, key ) => JSON.parse( wp( 'post', 'meta', 'get', String( postId ), key, '--format=json' ) );
 
-module.exports = { test, expect: base.expect, wp, wpEval, wpJson, newPost, publish, getMeta };
+module.exports = { test, expect: base.expect, wp, wpEval, wpJson, newPost, publish, newBlockPost, createPost, getMeta };

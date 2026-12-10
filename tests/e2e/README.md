@@ -12,7 +12,8 @@ meta-box/tests/e2e/
 ├── fixtures.js            # `test`, `expect` and helpers to import in specs
 ├── mu-plugin.php          # Registers the `mb_e2e` post type, loads each active plugin's tests/e2e/fixtures.php
 ├── fixtures.php           # Meta Box's own test field groups
-├── basic.spec.js          # Meta Box's own specs
+├── basic.spec.js          # Meta Box's own specs (classic editor)
+├── block-editor.spec.js   # Meta Box's own specs (block editor)
 └── cleanup.spec.js        # Checks the cleanup keeps real posts
 ```
 
@@ -51,11 +52,12 @@ Environment variables (all optional):
 
 - Put `*.spec.js` in the plugin's `tests/e2e/` and import from Meta Box: `require( '../../../meta-box/tests/e2e/fixtures' )`.
 - Register test field groups in the plugin's `tests/e2e/fixtures.php` with the `rwmb_meta_boxes` filter, for the `mb_e2e` post type. Use IDs starting with `e2e_` and unique across plugins. The file loads only during a test run.
-- Posts of the `mb_e2e` post type and every post created from the test browser (including auto-drafts and imports) are deleted before and after each run. The browser sends an `mb_e2e` cookie and the mu-plugin marks the posts it creates with the `_mb_e2e` meta. Posts created another way (e.g. with `wp()`) need that meta to be cleaned up.
+- Posts of the `mb_e2e` post type and every post created from the test browser (including auto-drafts and imports) are deleted before and after each run. The browser sends an `mb_e2e` cookie and the mu-plugin marks the posts it creates with the `_mb_e2e` meta. Posts created another way need that meta to be cleaned up: use `createPost()`.
 - Every test fails on JavaScript errors in its pages.
 - Don't run two test runs at the same time on the same site: each run's cleanup deletes the other's posts.
 - A run killed before its teardown (kill -9) leaves the mu-plugin on until the next run. To turn it off by hand, delete `wp-content/mu-plugins/mb-e2e.php` and the `mb_e2e` option.
-- Helpers: `newPost( page, postType )`, `publish( page )`, `getMeta( postId, key )`, `wp( ...args )`, `wpEval( php )`, `wpJson( phpExpression )`.
+- Block editor: the `editor` fixture is WordPress's `Editor` from `@wordpress/e2e-test-utils-playwright` (`editor.insertBlock()`, `editor.canvas`, `editor.publishPost()`...). `newBlockPost( page, editor, postType )` opens the block editor without the welcome guide. `editor.canvas` is the editor iframe, which WordPress uses on screens with meta boxes only in recent versions: run block editor specs on the latest WordPress (the CI default).
+- Helpers: `newPost( page, postType )`, `publish( page )`, `newBlockPost( page, editor, postType )`, `createPost( postType, title )`, `getMeta( postId, key )` (throws if the meta doesn't exist), `wp( ...args )`, `wpEval( php )`, `wpJson( phpExpression )`.
 
 ## CI
 

@@ -76,6 +76,10 @@ jobs:
           known_hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
       - if: env.COMPOSER_TOKEN != ''
         run: composer config --global github-oauth.github.com "$COMPOSER_TOKEN"
+      # Composer before the build, like php-compat.yml: a build script may need vendor/.
+      - if: inputs.composer
+        working-directory: plugin
+        run: composer install --no-dev --no-interaction --no-progress
       - if: inputs.build
         name: Build assets
         working-directory: plugin
@@ -93,7 +97,6 @@ jobs:
       - name: Install the plugins
         env:
           REQUIRES: ${{ inputs.requires }}
-          RUN_COMPOSER: ${{ inputs.composer }}
         run: |
           slug=$(basename "$GITHUB_REPOSITORY")
           plugins=$WP_PATH/wp-content/plugins
@@ -107,14 +110,15 @@ jobs:
           done
           if [ "$slug" != meta-box ]; then
             rsync -a --exclude=.git --exclude=node_modules plugin/ $plugins/$slug/
-            if [ "$RUN_COMPOSER" = true ]; then (cd $plugins/$slug && composer install --no-dev --no-interaction --no-progress); fi
             wp plugin activate $slug --path=$WP_PATH
           fi
       - name: Install Playwright
-        # Installed in the WordPress root, so specs under wp-content/plugins find it. The browser is the runner's Chrome.
+        # Installed in the WordPress root, so specs under wp-content/plugins find them. The browser is the runner's Chrome.
         run: |
-          version=$(jq -r '.devDependencies["@playwright/test"]' $WP_PATH/wp-content/plugins/meta-box/package.json)
-          npm install --prefix $WP_PATH --no-save --no-package-lock --silent "@playwright/test@$version"
+          pkg=$WP_PATH/wp-content/plugins/meta-box/package.json
+          npm install --prefix $WP_PATH --no-save --no-package-lock --silent \
+            "@playwright/test@$(jq -r '.devDependencies["@playwright/test"]' $pkg)" \
+            "@wordpress/e2e-test-utils-playwright@$(jq -r '.devDependencies["@wordpress/e2e-test-utils-playwright"]' $pkg)"
       - name: Run E2E tests
         run: |
           (PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8080 -t $WP_PATH > /tmp/server.log 2>&1 &)

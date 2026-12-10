@@ -9,8 +9,11 @@ importers:
   .:
     devDependencies:
       '@playwright/test':
-        specifier: ^1.65.2
+        specifier: 1.65.2
         version: 1.65.2
+      '@wordpress/e2e-test-utils-playwright':
+        specifier: 3.2.0
+        version: 3.2.0(@playwright/test@1.65.2)(@types/node@25.8.0)(supports-color@8.1.1)(webpack@5.112.2)(yauzl@2.10.0)
       '@wordpress/icons':
         specifier: ^20.0.0
         version: 20.0.0(@types/react-dom@18.3.7(@types/react@18.3.28))(@types/react@18.3.28)(react-dom@18.3.1(react@19.3.1))(react@19.3.1)
@@ -2111,6 +2114,11 @@ packages:
 
   ajv-formats@3.0.1:
     resolution: {integrity: sha512-8iUql50EUR+uUcdRQ3HDqa6EVyo3docL8g5WJ3FNcWmu62IbkGUue/pEyLBW8VGKKucTPgqeks4fIU1DA4yowQ==}
+    peerDependencies:
+      ajv: ^8.0.0
+    peerDependenciesMeta:
+      ajv:
+        optional: true
 
   ajv-keywords@3.5.2:
     resolution: {integrity: sha512-5p6WTN0DdTGVQk6VjcEju19IgaHudalcfabD7yhDGeA6bcQnmL+CpveLJq/3hvfwd1aof6L386Ougkx6RfyMIQ==}
