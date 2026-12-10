@@ -1,0 +1,49 @@
+const fs = require( 'fs' );
+const path = require( 'path' );
+const { WP_PATH, wp, wpJson } = require( './wp' );
+const cleanup = require( './cleanup' );
+
+module.exports = async config => {
+	// Log in without a password: wp-cli makes the auth cookies. E2E_USER picks the user, otherwise the first admin.
+	// Done first, so a wrong user stops the run before the site is changed.
+	const cookies = wpJson( `( function () {
+		$user = getenv( 'E2E_USER' ) ? get_user_by( 'login', getenv( 'E2E_USER' ) ) : current( get_users( [ 'role' => 'administrator', 'number' => 1, 'orderby' => 'ID' ] ) );
+		if ( ! $user ) {
+			return null;
+		}
+		$expires = time() + DAY_IN_SECONDS;
+		return [
+			AUTH_COOKIE        => wp_generate_auth_cookie( $user->ID, $expires, 'auth' ),
+			SECURE_AUTH_COOKIE => wp_generate_auth_cookie( $user->ID, $expires, 'secure_auth' ),
+			LOGGED_IN_COOKIE   => wp_generate_auth_cookie( $user->ID, $expires, 'logged_in' ),
+			// Tells the mu-plugin to mark posts created by the tests, for the cleanup.
+			'mb_e2e'           => '1',
+		];
+	} )()` );
+	if ( ! cookies ) {
+		throw new Error( process.env.E2E_USER ? `E2E: user "${ process.env.E2E_USER }" not found.` : 'E2E: no administrator found.' );
+	}
+
+	const { baseURL, storageState } = config.projects[ 0 ].use;
+	const state = {
+		cookies: Object.entries( cookies ).map( ( [ name, value ] ) => ( {
+			name,
+			value,
+			domain: new URL( baseURL ).hostname,
+			path: '/',
+			expires: -1,
+			httpOnly: true,
+			secure: false,
+			sameSite: 'Lax',
+		} ) ),
+		origins: [],
+	};
+	fs.mkdirSync( path.dirname( storageState ), { recursive: true } );
+	fs.writeFileSync( storageState, JSON.stringify( state ) );
+
+	const muPlugins = path.join( WP_PATH, 'wp-content/mu-plugins' );
+	fs.mkdirSync( muPlugins, { recursive: true } );
+	fs.copyFileSync( path.join( __dirname, 'mu-plugin.php' ), path.join( muPlugins, 'mb-e2e.php' ) );
+	wp( 'option', 'update', 'mb_e2e', '1' );
+	cleanup();
+};

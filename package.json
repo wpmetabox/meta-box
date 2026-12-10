@@ -4,9 +4,11 @@
 		"dashboard:css:watch": "sass -s compressed --no-source-map -w src/Dashboard/assets/css",
 		"build:icons": "php bin/build-icons.php",
 		"build": "php bin/build-icons.php && rm js/block-editor/build/* && wp-scripts build && rm js/block-editor/build/style-block-editor-rtl.css",
-		"start": "wp-scripts start"
+		"start": "wp-scripts start",
+		"e2e": "playwright test -c tests/e2e/playwright.config.js"
 	},
 	"devDependencies": {
+		"@playwright/test": "^1.65.2",
 		"@wordpress/icons": "^20.0.0",
 		"@wordpress/scripts": "^37.1.0",
 		"sass": "^1.108.2"

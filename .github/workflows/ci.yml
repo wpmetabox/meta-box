@@ -12,3 +12,5 @@ jobs:
   phpunit:
     uses: ./.github/workflows/phpunit.yml
     secrets: inherit
+  e2e:
+    uses: ./.github/workflows/e2e.yml
