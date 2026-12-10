@@ -63,6 +63,9 @@ Environment variables (all optional):
     uses: wpmetabox/meta-box/.github/workflows/e2e.yml@master
     with:
       requires: mb-relationships # WordPress.org plugins it needs, if any
+      build: true                # if built JS/CSS isn't committed
+      composer: true             # if vendor/ isn't committed
+    secrets: inherit             # SSH_KEY / COMPOSER_TOKEN for private composer packages
 ```
 
 It installs WordPress, Meta Box from `master`, the plugin, then runs the plugin's specs. On failure, the report, `debug.log` and the server log are uploaded as the `e2e-report` artifact.

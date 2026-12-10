@@ -13,6 +13,10 @@ on:
         description: Run "composer install --no-dev" in the plugin (for repos that don't commit vendor/)
         type: boolean
         default: false
+      build:
+        description: Run "pnpm run build" (or "npm run build") in the plugin, for repos that don't commit built JS/CSS
+        type: boolean
+        default: false
       php:
         description: PHP version
         type: string
@@ -21,6 +25,14 @@ on:
         description: WordPress version ("latest", "nightly" or a number like "6.9")
         type: string
         default: latest
+    # secrets: inherit does not reach this workflow from other orgs (e.g. elightup); those callers pass them explicitly.
+    secrets:
+      SSH_KEY:
+        required: false
+      SSH_KNOWN_HOSTS:
+        required: false
+      COMPOSER_TOKEN:
+        required: false
 
 jobs:
   e2e:
@@ -28,12 +40,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # On PRs a new push cancels the old run; pushes to the default branch each run in full.
+    # "e2e" is written out: in a reusable workflow github.job doesn't tell this job from the phpunit one, so they'd cancel each other.
     concurrency:
-      group: ${{ github.workflow }}-${{ github.job }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+      group: e2e-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
       cancel-in-progress: true
     env:
       WP_PATH: /tmp/wp
       WP_BASE_URL: http://127.0.0.1:8080
+      COMPOSER_TOKEN: ${{ secrets.COMPOSER_TOKEN }}
+      SSH_KEY: ${{ secrets.SSH_KEY }}
     steps:
       # The runner's own MySQL (root/root) starts in seconds; a mysql service container takes 20-30.
       - run: |
@@ -53,6 +68,19 @@ jobs:
           extensions: mysqli
           tools: composer, wp-cli
           coverage: none
+      # Only for repos that need private packages: SSH_KEY for git@ URLs, or COMPOSER_TOKEN.
+      - if: env.SSH_KEY != ''
+        uses: shimataro/ssh-key-action@v2
+        with:
+          key: ${{ secrets.SSH_KEY }}
+          known_hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
+      - if: env.COMPOSER_TOKEN != ''
+        run: composer config --global github-oauth.github.com "$COMPOSER_TOKEN"
+      - if: inputs.build
+        name: Build assets
+        working-directory: plugin
+        run: |
+          if [ -f pnpm-lock.yaml ]; then npm install -g pnpm && pnpm install --frozen-lockfile && pnpm run build; else npm ci && npm run build; fi
       - name: Install WordPress
         run: |
           wp core download --path=$WP_PATH --version=${{ inputs.wp }}

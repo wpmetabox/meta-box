@@ -25,9 +25,12 @@ add_action( 'wp_insert_post', function ( int $post_id, WP_Post $post, bool $upda
 	}
 }, 10, 3 );
 
-foreach ( (array) get_option( 'active_plugins', [] ) as $mb_e2e_plugin ) {
-	$mb_e2e_file = WP_PLUGIN_DIR . '/' . dirname( $mb_e2e_plugin ) . '/tests/e2e/fixtures.php';
-	if ( file_exists( $mb_e2e_file ) ) {
-		require $mb_e2e_file;
+// After all plugins are loaded, so fixtures can use their classes and functions.
+add_action( 'plugins_loaded', function (): void {
+	foreach ( (array) get_option( 'active_plugins', [] ) as $plugin ) {
+		$file = WP_PLUGIN_DIR . '/' . dirname( $plugin ) . '/tests/e2e/fixtures.php';
+		if ( file_exists( $file ) ) {
+			require $file;
+		}
 	}
-}
+} );
