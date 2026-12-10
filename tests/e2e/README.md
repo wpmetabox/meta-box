@@ -56,7 +56,7 @@ Environment variables (all optional):
 - Every test fails on JavaScript errors in its pages.
 - Don't run two test runs at the same time on the same site: each run's cleanup deletes the other's posts.
 - A run killed before its teardown (kill -9) leaves the mu-plugin on until the next run. To turn it off by hand, delete `wp-content/mu-plugins/mb-e2e.php` and the `mb_e2e` option.
-- Block editor: the `editor` fixture is WordPress's `Editor` from `@wordpress/e2e-test-utils-playwright` (`editor.insertBlock()`, `editor.canvas`, `editor.publishPost()`...). `newBlockPost( page, editor, postType )` opens the block editor without the welcome guide. `editor.canvas` is the editor iframe, which WordPress uses on screens with meta boxes only in recent versions: run block editor specs on the latest WordPress (the CI default).
+- Block editor: the `editor` fixture is WordPress's `Editor` from `@wordpress/e2e-test-utils-playwright` (`editor.insertBlock()`, `editor.canvas`, `editor.publishPost()`...). `newBlockPost( page, editor, postType )` opens the block editor without the welcome guide and with the meta box pane open. `editor.canvas` is the editor iframe, which WordPress uses on screens with meta boxes only in recent versions: run block editor specs on the latest WordPress (the CI default).
 - Helpers: `newPost( page, postType )`, `publish( page )`, `newBlockPost( page, editor, postType )`, `createPost( postType, title )`, `getMeta( postId, key )` (throws if the meta doesn't exist), `wp( ...args )`, `wpEval( php )`, `wpJson( phpExpression )`.
 
 ## CI
@@ -71,6 +71,14 @@ Environment variables (all optional):
       build: true                # if built JS/CSS isn't committed
       composer: true             # if vendor/ isn't committed
     secrets: inherit             # SSH_KEY / COMPOSER_TOKEN for private composer packages
+```
+
+`secrets: inherit` works only inside the wpmetabox org. Repos in other orgs (e.g. elightup) pass the secrets they need:
+
+```yaml
+    secrets:
+      SSH_KEY: ${{ secrets.SSH_KEY }}
+      SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
 ```
 
 It installs WordPress, Meta Box from `master`, the plugin, then runs the plugin's specs. On failure, the report, `debug.log` and the server log are uploaded as the `e2e-report` artifact.

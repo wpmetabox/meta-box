@@ -39,10 +39,12 @@ const publish = async page => {
 	await page.locator( '#message.updated' ).waitFor();
 };
 
-// Opens the block editor "Add New" screen without the welcome guide.
+// Opens the block editor "Add New" screen without the welcome guide, and with the meta box pane open:
+// it's closed by default for users who never opened it, which hides Meta Box fields.
+// The height keeps the pane from covering the editor canvas.
 const newBlockPost = async ( page, editor, postType = 'post' ) => {
 	await page.goto( `/wp-admin/post-new.php?post_type=${ postType }` );
-	await editor.setPreferences( 'core/edit-post', { welcomeGuide: false } );
+	await editor.setPreferences( 'core/edit-post', { welcomeGuide: false, metaBoxesMainIsOpen: true, metaBoxesMainOpenHeight: 300 } );
 };
 
 // Creates a published post with wp-cli (e.g. a post to connect to), marked so the cleanup deletes it. Returns its ID.

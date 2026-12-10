@@ -4,6 +4,10 @@ const { WP_PATH, wp, wpJson } = require( './wp' );
 const cleanup = require( './cleanup' );
 
 module.exports = async config => {
+	// A run killed before its teardown leaves the mu-plugin on. Remove it first: every wp-cli call below loads it.
+	const muPlugin = path.join( WP_PATH, 'wp-content/mu-plugins/mb-e2e.php' );
+	fs.rmSync( muPlugin, { force: true } );
+
 	// Log in without a password: wp-cli makes the auth cookies. E2E_USER picks the user, otherwise the first admin.
 	// Done first, so a wrong user stops the run before the site is changed.
 	const cookies = wpJson( `( function () {
@@ -44,8 +48,7 @@ module.exports = async config => {
 	// Before the mu-plugin is on, so a broken fixtures.php can't stop it. wp_delete_post() doesn't need the post type registered.
 	cleanup();
 
-	const muPlugins = path.join( WP_PATH, 'wp-content/mu-plugins' );
-	fs.mkdirSync( muPlugins, { recursive: true } );
-	fs.copyFileSync( path.join( __dirname, 'mu-plugin.php' ), path.join( muPlugins, 'mb-e2e.php' ) );
+	fs.mkdirSync( path.dirname( muPlugin ), { recursive: true } );
+	fs.copyFileSync( path.join( __dirname, 'mu-plugin.php' ), muPlugin );
 	wp( 'option', 'update', 'mb_e2e', '1' );
 };

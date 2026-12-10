@@ -134,4 +134,6 @@ jobs:
             /tmp/debug.log
             /tmp/server.log
           retention-days: 7
+          # .output is a hidden folder, which upload-artifact skips by default.
+          include-hidden-files: true
           if-no-files-found: ignore
