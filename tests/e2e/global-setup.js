@@ -41,9 +41,11 @@ module.exports = async config => {
 	fs.mkdirSync( path.dirname( storageState ), { recursive: true } );
 	fs.writeFileSync( storageState, JSON.stringify( state ) );
 
+	// Before the mu-plugin is on, so a broken fixtures.php can't stop it. wp_delete_post() doesn't need the post type registered.
+	cleanup();
+
 	const muPlugins = path.join( WP_PATH, 'wp-content/mu-plugins' );
 	fs.mkdirSync( muPlugins, { recursive: true } );
 	fs.copyFileSync( path.join( __dirname, 'mu-plugin.php' ), path.join( muPlugins, 'mb-e2e.php' ) );
 	wp( 'option', 'update', 'mb_e2e', '1' );
-	cleanup();
 };

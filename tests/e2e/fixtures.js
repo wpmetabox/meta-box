@@ -32,11 +32,6 @@ const publish = async page => {
 	await page.locator( '#message.updated' ).waitFor();
 };
 
-const getMeta = ( postId, key ) => {
-	if ( ! /^[\w-]+$/.test( key ) ) {
-		throw new Error( `Invalid meta key: ${ key }` );
-	}
-	return wpJson( `get_post_meta( ${ Number( postId ) }, '${ key }', true )` );
-};
+const getMeta = ( postId, key ) => JSON.parse( wp( 'post', 'meta', 'get', String( postId ), key, '--format=json' ) );
 
 module.exports = { test, expect: base.expect, wp, wpEval, wpJson, newPost, publish, getMeta };
