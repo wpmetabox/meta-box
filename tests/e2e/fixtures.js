@@ -1,4 +1,5 @@
 const base = require( '@playwright/test' );
+const { Editor } = require( '@wordpress/e2e-test-utils-playwright' );
 const { wp, wpEval, wpJson } = require( './wp' );
 
 // Same as the smoke test in php-compat.yml: the PHP server has no favicon, and Chrome warns about TinyMCE's unload handler.
@@ -20,11 +21,7 @@ const test = base.test.extend( {
 	}, { auto: true } ],
 
 	// Block editor helpers from WordPress: editor.insertBlock(), editor.canvas, editor.publishPost()...
-	// Required here, so specs that don't use it don't need the package.
-	editor: async ( { page }, use ) => {
-		const { Editor } = require( '@wordpress/e2e-test-utils-playwright' );
-		await use( new Editor( { page } ) );
-	},
+	editor: async ( { page }, use ) => use( new Editor( { page } ) ),
 } );
 
 // Opens the classic "Add New" screen and returns the new post ID.

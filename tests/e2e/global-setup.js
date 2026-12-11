@@ -1,6 +1,6 @@
 const fs = require( 'fs' );
 const path = require( 'path' );
-const { WP_PATH, wp, wpJson } = require( './wp' );
+const { WP_PATH, wpJson } = require( './wp' );
 const cleanup = require( './cleanup' );
 
 module.exports = async config => {
@@ -30,16 +30,7 @@ module.exports = async config => {
 
 	const { baseURL, storageState } = config.projects[ 0 ].use;
 	const state = {
-		cookies: Object.entries( cookies ).map( ( [ name, value ] ) => ( {
-			name,
-			value,
-			domain: new URL( baseURL ).hostname,
-			path: '/',
-			expires: -1,
-			httpOnly: true,
-			secure: false,
-			sameSite: 'Lax',
-		} ) ),
+		cookies: Object.entries( cookies ).map( ( [ name, value ] ) => ( { name, value, url: baseURL } ) ),
 		origins: [],
 	};
 	fs.mkdirSync( path.dirname( storageState ), { recursive: true } );
@@ -50,5 +41,4 @@ module.exports = async config => {
 
 	fs.mkdirSync( path.dirname( muPlugin ), { recursive: true } );
 	fs.copyFileSync( path.join( __dirname, 'mu-plugin.php' ), muPlugin );
-	wp( 'option', 'update', 'mb_e2e', '1' );
 };

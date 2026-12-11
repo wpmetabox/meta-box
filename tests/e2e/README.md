@@ -55,7 +55,7 @@ Environment variables (all optional):
 - Posts of the `mb_e2e` post type and every post created from the test browser (including auto-drafts and imports) are deleted before and after each run. The browser sends an `mb_e2e` cookie and the mu-plugin marks the posts it creates with the `_mb_e2e` meta. Posts created another way need that meta to be cleaned up: use `createPost()`.
 - Every test fails on JavaScript errors in its pages.
 - Don't run two test runs at the same time on the same site: each run's cleanup deletes the other's posts.
-- A run killed before its teardown (kill -9) leaves the mu-plugin on until the next run. To turn it off by hand, delete `wp-content/mu-plugins/mb-e2e.php` and the `mb_e2e` option.
+- A run killed before its teardown (kill -9) leaves the mu-plugin on until the next run. To turn it off by hand, delete `wp-content/mu-plugins/mb-e2e.php`.
 - Block editor: the `editor` fixture is WordPress's `Editor` from `@wordpress/e2e-test-utils-playwright` (`editor.insertBlock()`, `editor.canvas`, `editor.publishPost()`...). `newBlockPost( page, editor, postType )` opens the block editor without the welcome guide and with the meta box pane open. `editor.canvas` is the editor iframe, which WordPress uses on screens with meta boxes only in recent versions: run block editor specs on the latest WordPress (the CI default).
 - Helpers: `newPost( page, postType )`, `publish( page )`, `newBlockPost( page, editor, postType )`, `createPost( postType, title )`, `getMeta( postId, key )` (throws if the meta doesn't exist), `wp( ...args )`, `wpEval( php )`, `wpJson( phpExpression )`.
 

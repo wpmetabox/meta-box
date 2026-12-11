@@ -4,11 +4,7 @@
  * Description: Loads tests/e2e/fixtures.php from active plugins. The E2E global setup copies this file to mu-plugins and the teardown removes it.
  */
 
-// The global setup turns this on and the teardown off. A run killed before its teardown (kill -9, CI timeout)
-// leaves both on until the next run: delete this file and the "mb_e2e" option to turn it off by hand.
-if ( ! get_option( 'mb_e2e' ) ) {
-	return;
-}
+// A run killed before its teardown (kill -9, CI timeout) leaves this file until the next run: delete it to turn it off by hand.
 
 add_action( 'init', function () {
 	register_post_type( 'mb_e2e', [
