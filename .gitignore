@@ -7,3 +7,4 @@ yarn.lock
 vendor
 .phpunit.result.cache
 .phpunit.cache
+tests/e2e/.output

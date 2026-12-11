@@ -1,0 +1,139 @@
+name: Reusable workflow for running E2E tests
+# Runs the calling repo's tests/e2e/*.spec.js with Playwright against a fresh WordPress.
+# The shared setup (login, fixtures loader, cleanup) lives in meta-box/tests/e2e, so Meta Box is always installed from its master branch.
+# See meta-box/tests/e2e/README.md.
+on:
+  workflow_call:
+    inputs:
+      requires:
+        description: Space-separated WordPress.org plugin slugs to install and activate before the plugin (e.g. "mb-relationships")
+        type: string
+        default: ""
+      composer:
+        description: Run "composer install --no-dev" in the plugin (for repos that don't commit vendor/)
+        type: boolean
+        default: false
+      build:
+        description: Run "pnpm run build" (or "npm run build") in the plugin, for repos that don't commit built JS/CSS
+        type: boolean
+        default: false
+      php:
+        description: PHP version
+        type: string
+        default: "8.3"
+      wp:
+        description: WordPress version ("latest", "nightly" or a number like "6.9")
+        type: string
+        default: latest
+    # secrets: inherit does not reach this workflow from other orgs (e.g. elightup); those callers pass them explicitly.
+    secrets:
+      SSH_KEY:
+        required: false
+      SSH_KNOWN_HOSTS:
+        required: false
+      COMPOSER_TOKEN:
+        required: false
+
+jobs:
+  e2e:
+    name: E2E (WP ${{ inputs.wp }}, PHP ${{ inputs.php }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # On PRs a new push cancels the old run; pushes to the default branch each run in full.
+    # "e2e" is written out: in a reusable workflow github.job doesn't tell this job from the phpunit one, so they'd cancel each other.
+    concurrency:
+      group: e2e-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+      cancel-in-progress: true
+    env:
+      WP_PATH: /tmp/wp
+      WP_BASE_URL: http://127.0.0.1:8080
+      COMPOSER_TOKEN: ${{ secrets.COMPOSER_TOKEN }}
+      SSH_KEY: ${{ secrets.SSH_KEY }}
+    steps:
+      # The runner's own MySQL (root/root) starts in seconds; a mysql service container takes 20-30.
+      - run: |
+          sudo systemctl start mysql.service
+          mysql -uroot -proot -h127.0.0.1 -e 'CREATE DATABASE wp'
+      - uses: actions/checkout@v7
+        with:
+          path: plugin
+      - if: github.repository != 'wpmetabox/meta-box'
+        uses: actions/checkout@v7
+        with:
+          repository: wpmetabox/meta-box
+          path: meta-box
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ inputs.php }}
+          extensions: mysqli
+          tools: composer, wp-cli
+          coverage: none
+      # Only for repos that need private packages: SSH_KEY for git@ URLs, or COMPOSER_TOKEN.
+      - if: env.SSH_KEY != ''
+        uses: shimataro/ssh-key-action@v2
+        with:
+          key: ${{ secrets.SSH_KEY }}
+          known_hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
+      - if: env.COMPOSER_TOKEN != ''
+        run: composer config --global github-oauth.github.com "$COMPOSER_TOKEN"
+      # Composer before the build, like php-compat.yml: a build script may need vendor/.
+      - if: inputs.composer
+        working-directory: plugin
+        run: composer install --no-dev --no-interaction --no-progress
+      - if: inputs.build
+        name: Build assets
+        working-directory: plugin
+        run: |
+          if [ -f pnpm-lock.yaml ]; then npm install -g pnpm && pnpm install --frozen-lockfile && pnpm run build; else npm ci && npm run build; fi
+      - name: Install WordPress
+        run: |
+          wp core download --path=$WP_PATH --version=${{ inputs.wp }}
+          wp config create --path=$WP_PATH --dbname=wp --dbuser=root --dbpass=root --dbhost=127.0.0.1 --extra-php <<'PHP'
+          define( 'WP_DEBUG', true );
+          define( 'WP_DEBUG_LOG', '/tmp/debug.log' );
+          define( 'WP_DEBUG_DISPLAY', false );
+          PHP
+          wp core install --path=$WP_PATH --url=$WP_BASE_URL --title=E2E --admin_user=admin --admin_password=admin --admin_email=admin@example.com --skip-email
+      - name: Install the plugins
+        env:
+          REQUIRES: ${{ inputs.requires }}
+        run: |
+          slug=$(basename "$GITHUB_REPOSITORY")
+          plugins=$WP_PATH/wp-content/plugins
+          echo "PLUGIN_DIR=$plugins/$slug" >> $GITHUB_ENV
+          if [ "$slug" = meta-box ]; then src=plugin; else src=meta-box; fi
+          rsync -a --exclude=.git --exclude=node_modules $src/ $plugins/meta-box/
+          (cd $plugins/meta-box && composer install --no-dev --no-interaction --no-progress)
+          wp plugin activate meta-box --path=$WP_PATH
+          for p in $REQUIRES; do
+            [ "$p" = meta-box ] || wp plugin install $p --activate --path=$WP_PATH
+          done
+          if [ "$slug" != meta-box ]; then
+            rsync -a --exclude=.git --exclude=node_modules plugin/ $plugins/$slug/
+            wp plugin activate $slug --path=$WP_PATH
+          fi
+      - name: Install Playwright
+        # Installed in the WordPress root, so specs under wp-content/plugins find them. The browser is the runner's Chrome.
+        run: |
+          pkg=$WP_PATH/wp-content/plugins/meta-box/package.json
+          npm install --prefix $WP_PATH --no-save --no-package-lock --silent \
+            "@playwright/test@$(jq -r '.devDependencies["@playwright/test"]' $pkg)" \
+            "@wordpress/e2e-test-utils-playwright@$(jq -r '.devDependencies["@wordpress/e2e-test-utils-playwright"]' $pkg)"
+      - name: Run E2E tests
+        run: |
+          (PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8080 -t $WP_PATH > /tmp/server.log 2>&1 &)
+          sleep 2
+          cd "$PLUGIN_DIR"
+          $WP_PATH/node_modules/.bin/playwright test -c $WP_PATH/wp-content/plugins/meta-box/tests/e2e/playwright.config.js
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-report
+          path: |
+            ${{ env.WP_PATH }}/wp-content/plugins/meta-box/tests/e2e/.output
+            /tmp/debug.log
+            /tmp/server.log
+          retention-days: 7
+          # .output is a hidden folder, which upload-artifact skips by default.
+          include-hidden-files: true
+          if-no-files-found: ignore
