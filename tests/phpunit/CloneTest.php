@@ -194,6 +194,52 @@ class CloneTest extends WP_UnitTestCase {
 		$this->runTestField( $field );
 	}
 
+	public function testStaticOptionsStayOnClones(): void {
+		$selects = $this->choiceSelects( [ 'ajax' => true ] );
+
+		$this->assertCount( 2, $selects );
+		foreach ( $selects as $select ) {
+			$this->assertStringContainsString( 'value="a"', $select );
+			$this->assertStringContainsString( 'value="b"', $select );
+		}
+	}
+
+	public function testAjaxOptionsAreLimitedToCloneValue(): void {
+		$selects = $this->choiceSelects( [
+			'js_options' => [
+				'ajax_data' => [
+					'field'    => '{}',
+					'_wpnonce' => 'nonce',
+				],
+			],
+		] );
+
+		$this->assertCount( 2, $selects );
+		foreach ( $selects as $i => $select ) {
+			$this->assertSame( 2, substr_count( $select, '<option' ) );
+			$this->assertStringContainsString( 'value="' . [ 'a', 'b' ][ $i ] . '"', $select );
+		}
+	}
+
+	private function choiceSelects( array $overrides ): array {
+		if ( ! defined( 'RWMB_VER' ) ) {
+			$this->markTestSkipped( 'Meta Box is not active' );
+		}
+
+		$field = RWMB_Field::call( 'normalize', array_merge( [
+			'id'      => 'choice',
+			'type'    => 'select_advanced',
+			'clone'   => true,
+			'options' => [
+				'a' => 'A',
+				'b' => 'B',
+			],
+		], $overrides ) );
+
+		preg_match_all( '#<select.*?</select>#s', RWMB_Clone::html( [ 'a', 'b' ], $field ), $selects );
+		return $selects[0];
+	}
+
 	public function testSelectMultipleField() {
 		if ( ! defined( 'RWMB_VER' ) ) {
 			$this->markTestSkipped( 'Meta Box is not active' );

@@ -49,8 +49,8 @@ class RWMB_Clone {
 			$class     .= $index === 0 ? ' rwmb-clone-template' : '';
 			$input_html = "<div class='$class'>" . $sort_icon;
 
-			// The field shares one options list. Each clone only needs its own value.
-			if ( ! empty( $field['ajax'] ) && ! empty( $field['options'] ) ) {
+			// Ajax fields share one list of saved values. Each clone keeps its own.
+			if ( isset( $field['js_options']['ajax_data'] ) && ! empty( $field['options'] ) ) {
 				$ids                  = array_filter( (array) $sub_meta );
 				$sub_field['options'] = array_intersect_key( $field['options'], array_flip( $ids ) );
 			}
