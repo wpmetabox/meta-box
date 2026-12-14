@@ -49,6 +49,12 @@ class RWMB_Clone {
 			$class     .= $index === 0 ? ' rwmb-clone-template' : '';
 			$input_html = "<div class='$class'>" . $sort_icon;
 
+			// The field shares one options list. Each clone only needs its own value.
+			if ( ! empty( $field['ajax'] ) && ! empty( $field['options'] ) ) {
+				$ids                  = array_filter( (array) $sub_meta );
+				$sub_field['options'] = array_intersect_key( $field['options'], array_flip( $ids ) );
+			}
+
 			// Call separated methods for displaying each type of field.
 			$input_html .= RWMB_Field::call( $sub_field, 'html', $sub_meta );
 			$input_html  = RWMB_Field::filter( 'html', $input_html, $sub_field, $sub_meta );

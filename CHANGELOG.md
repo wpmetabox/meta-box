@@ -1,3 +1,7 @@
+### Unreleased
+
+- Fix cloneable Ajax choice fields printing every selected item in every clone.
+
 ### 5.15.7 - 2026-12-08
 
 - Security: prevent stored XSS via attachment data in media fields and check permissions before attaching media to posts (#1756)
