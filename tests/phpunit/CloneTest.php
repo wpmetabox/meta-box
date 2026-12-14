@@ -221,6 +221,42 @@ class CloneTest extends WP_UnitTestCase {
 		}
 	}
 
+	public function testMultiplePostClonesKeepTheirIds(): void {
+		if ( ! defined( 'RWMB_VER' ) ) {
+			$this->markTestSkipped( 'Meta Box is not active' );
+		}
+
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		[ $first, $second, $third ] = self::factory()->post->create_many( 3 );
+		$host = self::factory()->post->create();
+		update_post_meta( $host, 'post_clone_multiple', [ [ $first, $second ], [ $third ] ] );
+
+		$field = RWMB_Field::call( 'normalize', [
+			'id'       => 'post_clone_multiple',
+			'type'     => 'post',
+			'clone'    => true,
+			'multiple' => true,
+		] );
+
+		// show() queries every saved ID once, then each clone renders through RWMB_Clone.
+		ob_start();
+		RWMB_Post_Field::show( $field, true, $host );
+		preg_match_all( '#<select.*?</select>#s', ob_get_clean(), $selects );
+		$selects = $selects[0];
+
+		// Index 0 is the clone template.
+		$this->assertCount( 3, $selects );
+		$this->assertSelectIds( $selects[1], [ $first, $second ] );
+		$this->assertSelectIds( $selects[2], [ $third ] );
+	}
+
+	private function assertSelectIds( string $select, array $ids ): void {
+		$this->assertSame( count( $ids ), substr_count( $select, '<option' ) );
+		foreach ( $ids as $id ) {
+			$this->assertStringContainsString( 'value="' . $id . '"', $select );
+		}
+	}
+
 	private function choiceSelects( array $overrides ): array {
 		if ( ! defined( 'RWMB_VER' ) ) {
 			$this->markTestSkipped( 'Meta Box is not active' );
