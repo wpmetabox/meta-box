@@ -410,4 +410,34 @@ class ObjectChoiceTest extends WP_UnitTestCase {
 
 		$this->assertArrayNotHasKey( 'ajax_data', $field['js_options'] ?? [] );
 	}
+
+	public function testSidebarFieldKeepsSavedSlug(): void {
+		register_sidebar( [
+			'id'   => 'sidebar-1',
+			'name' => 'Sidebar 1',
+		] );
+		register_sidebar( [
+			'id'   => 'sidebar-2',
+			'name' => 'Sidebar 2',
+		] );
+
+		try {
+			$post_id = self::factory()->post->create();
+			update_post_meta( $post_id, 'sidebar', 'sidebar-1' );
+			$field = RWMB_Sidebar_Field::normalize( [
+				'id'   => 'sidebar',
+				'type' => 'sidebar',
+			] );
+
+			ob_start();
+			RWMB_Sidebar_Field::show( $field, true, $post_id );
+			$html = ob_get_clean();
+		} finally {
+			unregister_sidebar( 'sidebar-1' );
+			unregister_sidebar( 'sidebar-2' );
+		}
+
+		$this->assertStringContainsString( 'value="sidebar-1"', $html );
+		$this->assertStringContainsString( 'value="sidebar-2"', $html );
+	}
 }
