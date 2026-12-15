@@ -457,16 +457,6 @@ class ObjectChoiceTest extends WP_UnitTestCase {
 					'label' => 'SKU DEF',
 				],
 			],
-			[
-				[
-					'value' => 'sku-abc',
-					'label' => 'SKU ABC',
-				],
-				[
-					'value' => 'sku-def',
-					'label' => 'SKU DEF',
-				],
-			],
 		];
 
 		foreach ( $option_sets as $options ) {

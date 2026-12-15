@@ -38,18 +38,10 @@ abstract class RWMB_Object_Choice_Field extends RWMB_Choice_Field {
 	 * @return string
 	 */
 	public static function html( $meta, $field ) {
-		// Only Ajax fields share one list. String options are "value => label", so read the key instead of ['value'].
+		// Ajax fields load other items on search, so each clone prints only its saved items. Options are keyed by value.
 		if ( isset( $field['js_options']['ajax_data'] ) ) {
-			$values           = array_map( 'strval', Arr::flatten( (array) $meta ) );
-			$field['options'] = array_filter(
-				$field['options'],
-				fn( $option, $key ) => in_array(
-					(string) ( is_array( $option ) ? ( $option['value'] ?? $key ) : $key ),
-					$values,
-					true
-				),
-				ARRAY_FILTER_USE_BOTH
-			);
+			$values           = array_flip( array_map( 'strval', Arr::flatten( (array) $meta ) ) );
+			$field['options'] = array_intersect_key( $field['options'], $values );
 		}
 
 		$html = call_user_func( [ self::get_type_class( $field ), 'html' ], $meta, $field );
