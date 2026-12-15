@@ -440,4 +440,26 @@ class ObjectChoiceTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'value="sidebar-1"', $html );
 		$this->assertStringContainsString( 'value="sidebar-2"', $html );
 	}
+
+	public function testAjaxStringOptionKeepsSavedSlug(): void {
+		$field = RWMB_Post_Field::normalize( [
+			'id'          => 'sku',
+			'type'        => 'post',
+			'placeholder' => '',
+			'options'     => [
+				'sku-abc' => [
+					'value' => 'sku-abc',
+					'label' => 'SKU ABC',
+				],
+				'sku-def' => [
+					'value' => 'sku-def',
+					'label' => 'SKU DEF',
+				],
+			],
+		] );
+		$html = RWMB_Post_Field::html( 'sku-abc', $field );
+
+		$this->assertStringContainsString( 'value="sku-abc"', $html );
+		$this->assertStringNotContainsString( 'value="sku-def"', $html );
+	}
 }

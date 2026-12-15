@@ -38,10 +38,13 @@ abstract class RWMB_Object_Choice_Field extends RWMB_Choice_Field {
 	 * @return string
 	 */
 	public static function html( $meta, $field ) {
-		// Sidebar slugs are not IDs, so only Ajax fields reach this filter.
+		// Only Ajax fields share one list. Match the saved value so a slug is not parsed into 0.
 		if ( isset( $field['js_options']['ajax_data'] ) ) {
-			$ids              = wp_parse_id_list( Arr::flatten( (array) $meta ) );
-			$field['options'] = array_intersect_key( $field['options'], array_flip( $ids ) );
+			$values           = array_map( 'strval', Arr::flatten( (array) $meta ) );
+			$field['options'] = array_filter(
+				$field['options'],
+				fn( $option ) => in_array( (string) $option['value'], $values, true )
+			);
 		}
 
 		$html = call_user_func( [ self::get_type_class( $field ), 'html' ], $meta, $field );
