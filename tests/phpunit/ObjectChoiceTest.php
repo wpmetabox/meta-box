@@ -442,11 +442,12 @@ class ObjectChoiceTest extends WP_UnitTestCase {
 	}
 
 	public function testAjaxStringOptionKeepsSavedSlug(): void {
-		$field = RWMB_Post_Field::normalize( [
-			'id'          => 'sku',
-			'type'        => 'post',
-			'placeholder' => '',
-			'options'     => [
+		$option_sets = [
+			[
+				'sku-abc' => 'SKU ABC',
+				'sku-def' => 'SKU DEF',
+			],
+			[
 				'sku-abc' => [
 					'value' => 'sku-abc',
 					'label' => 'SKU ABC',
@@ -456,10 +457,29 @@ class ObjectChoiceTest extends WP_UnitTestCase {
 					'label' => 'SKU DEF',
 				],
 			],
-		] );
-		$html = RWMB_Post_Field::html( 'sku-abc', $field );
+			[
+				[
+					'value' => 'sku-abc',
+					'label' => 'SKU ABC',
+				],
+				[
+					'value' => 'sku-def',
+					'label' => 'SKU DEF',
+				],
+			],
+		];
 
-		$this->assertStringContainsString( 'value="sku-abc"', $html );
-		$this->assertStringNotContainsString( 'value="sku-def"', $html );
+		foreach ( $option_sets as $options ) {
+			$field = RWMB_Post_Field::normalize( [
+				'id'          => 'sku',
+				'type'        => 'post',
+				'placeholder' => '',
+				'options'     => $options,
+			] );
+			$html  = RWMB_Post_Field::html( 'sku-abc', $field );
+
+			$this->assertStringContainsString( 'value="sku-abc"', $html );
+			$this->assertStringNotContainsString( 'value="sku-def"', $html );
+		}
 	}
 }
