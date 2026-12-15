@@ -205,49 +205,26 @@ class CloneTest extends WP_UnitTestCase {
 	}
 
 	public function testAjaxOptionsAreLimitedToCloneValue(): void {
-		$selects = $this->choiceSelects( [
-			'js_options' => [
-				'ajax_data' => [
-					'field'    => '{}',
-					'_wpnonce' => 'nonce',
-				],
-			],
+		$this->requirePlugin();
+		[ $first, $second ] = self::factory()->post->create_many( 2 );
+		[ $first_clone, $second_clone ] = $this->postCloneSelects( 'post_clone_ajax', [ $first, $second ], [
+			'ajax'        => true,
+			'placeholder' => '',
 		] );
 
-		$this->assertCount( 2, $selects );
-		foreach ( $selects as $i => $select ) {
-			$this->assertSame( 2, substr_count( $select, '<option' ) );
-			$this->assertStringContainsString( 'value="' . [ 'a', 'b' ][ $i ] . '"', $select );
-		}
+		$this->assertSelectIds( $first_clone, [ $first ] );
+		$this->assertSelectIds( $second_clone, [ $second ] );
 	}
 
 	public function testMultiplePostClonesKeepTheirIds(): void {
-		if ( ! defined( 'RWMB_VER' ) ) {
-			$this->markTestSkipped( 'Meta Box is not active' );
-		}
-
-		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$this->requirePlugin();
 		[ $first, $second, $third ] = self::factory()->post->create_many( 3 );
-		$host = self::factory()->post->create();
-		update_post_meta( $host, 'post_clone_multiple', [ [ $first, $second ], [ $third ] ] );
-
-		$field = RWMB_Field::call( 'normalize', [
-			'id'       => 'post_clone_multiple',
-			'type'     => 'post',
-			'clone'    => true,
+		[ $first_clone, $second_clone ] = $this->postCloneSelects( 'post_clone_multiple', [ [ $first, $second ], [ $third ] ], [
 			'multiple' => true,
 		] );
 
-		// show() queries every saved ID once, then each clone renders through RWMB_Clone.
-		ob_start();
-		RWMB_Post_Field::show( $field, true, $host );
-		preg_match_all( '#<select.*?</select>#s', ob_get_clean(), $selects );
-		$selects = $selects[0];
-
-		// Index 0 is the clone template.
-		$this->assertCount( 3, $selects );
-		$this->assertSelectIds( $selects[1], [ $first, $second ] );
-		$this->assertSelectIds( $selects[2], [ $third ] );
+		$this->assertSelectIds( $first_clone, [ $first, $second ] );
+		$this->assertSelectIds( $second_clone, [ $third ] );
 	}
 
 	private function assertSelectIds( string $select, array $ids ): void {
@@ -257,11 +234,38 @@ class CloneTest extends WP_UnitTestCase {
 		}
 	}
 
-	private function choiceSelects( array $overrides ): array {
+	private function requirePlugin(): void {
 		if ( ! defined( 'RWMB_VER' ) ) {
 			$this->markTestSkipped( 'Meta Box is not active' );
 		}
+	}
 
+	private function postCloneSelects( string $id, array $meta, array $overrides ): array {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$host = self::factory()->post->create();
+		update_post_meta( $host, $id, $meta );
+
+		$field = RWMB_Field::call( 'normalize', array_merge( [
+			'id'    => $id,
+			'type'  => 'post',
+			'clone' => true,
+		], $overrides ) );
+
+		ob_start();
+		RWMB_Post_Field::show( $field, true, $host );
+		$selects = $this->selects( ob_get_clean() );
+		array_shift( $selects ); // Clone template.
+
+		return $selects;
+	}
+
+	private function selects( string $html ): array {
+		preg_match_all( '#<select.*?</select>#s', $html, $selects );
+		return $selects[0];
+	}
+
+	private function choiceSelects( array $overrides ): array {
+		$this->requirePlugin();
 		$field = RWMB_Field::call( 'normalize', array_merge( [
 			'id'      => 'choice',
 			'type'    => 'select_advanced',
@@ -272,8 +276,7 @@ class CloneTest extends WP_UnitTestCase {
 			],
 		], $overrides ) );
 
-		preg_match_all( '#<select.*?</select>#s', RWMB_Clone::html( [ 'a', 'b' ], $field ), $selects );
-		return $selects[0];
+		return $this->selects( RWMB_Clone::html( [ 'a', 'b' ], $field ) );
 	}
 
 	public function testSelectMultipleField() {

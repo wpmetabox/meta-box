@@ -1,6 +1,6 @@
 ### Unreleased
 
-- Fix cloneable Ajax choice fields printing every selected item in every clone.
+- Fix the edit screen loading slowly when a post has many MB Relationships connections. Cloneable Ajax post, term, and user fields now print only each clone's saved items.
 
 ### 5.15.7 - 2026-12-08
 

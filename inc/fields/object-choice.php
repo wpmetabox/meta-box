@@ -38,6 +38,12 @@ abstract class RWMB_Object_Choice_Field extends RWMB_Choice_Field {
 	 * @return string
 	 */
 	public static function html( $meta, $field ) {
+		// One shared list of saved IDs. Each clone keeps its own.
+		if ( $field['ajax'] ) {
+			$ids              = wp_parse_id_list( Arr::flatten( (array) $meta ) );
+			$field['options'] = array_intersect_key( $field['options'], array_flip( $ids ) );
+		}
+
 		$html = call_user_func( [ self::get_type_class( $field ), 'html' ], $meta, $field );
 
 		if ( $field['add_new'] ) {
