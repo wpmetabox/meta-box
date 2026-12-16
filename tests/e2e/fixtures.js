@@ -42,6 +42,8 @@ const publish = async page => {
 const newBlockPost = async ( page, editor, postType = 'post' ) => {
 	await page.goto( `/wp-admin/post-new.php?post_type=${ postType }` );
 	await editor.setPreferences( 'core/edit-post', { welcomeGuide: false, metaBoxesMainIsOpen: true, metaBoxesMainOpenHeight: 300 } );
+	// Blocks inserted before the editor renders are lost when it loads the post content.
+	await editor.canvas.locator( 'body > *' ).first().waitFor( { state: 'attached' } );
 };
 
 // Creates a published post with wp-cli (e.g. a post to connect to), marked so the cleanup deletes it. Returns its ID.
