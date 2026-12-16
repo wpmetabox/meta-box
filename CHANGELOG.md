@@ -1,3 +1,7 @@
+### Unreleased
+
+- Fix the edit screen loading slowly when a post has many MB Relationships connections. Cloneable Ajax post, term, and user fields now print only each clone's saved items.
+
 ### 5.15.7 - 2026-12-08
 
 - Security: prevent stored XSS via attachment data in media fields and check permissions before attaching media to posts (#1756)

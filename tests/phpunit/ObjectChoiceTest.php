@@ -410,4 +410,76 @@ class ObjectChoiceTest extends WP_UnitTestCase {
 
 		$this->assertArrayNotHasKey( 'ajax_data', $field['js_options'] ?? [] );
 	}
+
+	public function testSidebarFieldKeepsSavedSlug(): void {
+		register_sidebar( [
+			'id'   => 'sidebar-1',
+			'name' => 'Sidebar 1',
+		] );
+		register_sidebar( [
+			'id'   => 'sidebar-2',
+			'name' => 'Sidebar 2',
+		] );
+
+		try {
+			$post_id = self::factory()->post->create();
+			update_post_meta( $post_id, 'sidebar', 'sidebar-1' );
+			$field = RWMB_Sidebar_Field::normalize( [
+				'id'   => 'sidebar',
+				'type' => 'sidebar',
+			] );
+
+			ob_start();
+			RWMB_Sidebar_Field::show( $field, true, $post_id );
+			$html = ob_get_clean();
+		} finally {
+			unregister_sidebar( 'sidebar-1' );
+			unregister_sidebar( 'sidebar-2' );
+		}
+
+		$this->assertStringContainsString( 'value="sidebar-1"', $html );
+		$this->assertStringContainsString( 'value="sidebar-2"', $html );
+	}
+
+	public function testAjaxStringOptionKeepsSavedSlug(): void {
+		$option_sets = [
+			[
+				'sku-abc' => 'SKU ABC',
+				'sku-def' => 'SKU DEF',
+			],
+			[
+				'sku-abc' => [
+					'value' => 'sku-abc',
+					'label' => 'SKU ABC',
+				],
+				'sku-def' => [
+					'value' => 'sku-def',
+					'label' => 'SKU DEF',
+				],
+			],
+			[
+				[
+					'value' => 'sku-abc',
+					'label' => 'SKU ABC',
+				],
+				[
+					'value' => 'sku-def',
+					'label' => 'SKU DEF',
+				],
+			],
+		];
+
+		foreach ( $option_sets as $options ) {
+			$field = RWMB_Post_Field::normalize( [
+				'id'          => 'sku',
+				'type'        => 'post',
+				'placeholder' => '',
+				'options'     => $options,
+			] );
+			$html  = RWMB_Post_Field::html( 'sku-abc', $field );
+
+			$this->assertStringContainsString( 'value="sku-abc"', $html );
+			$this->assertStringNotContainsString( 'value="sku-def"', $html );
+		}
+	}
 }

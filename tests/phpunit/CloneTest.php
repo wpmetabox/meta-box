@@ -194,6 +194,66 @@ class CloneTest extends WP_UnitTestCase {
 		$this->runTestField( $field );
 	}
 
+	public function testAjaxOptionsAreLimitedToCloneValue(): void {
+		$this->requirePlugin();
+		[ $first, $second ] = self::factory()->post->create_many( 2 );
+		[ $first_clone, $second_clone ] = $this->postCloneSelects( 'post_clone_ajax', [ $first, $second ], [
+			'ajax'        => true,
+			'placeholder' => '',
+		] );
+
+		$this->assertSelectIds( $first_clone, [ $first ] );
+		$this->assertSelectIds( $second_clone, [ $second ] );
+	}
+
+	public function testMultiplePostClonesKeepTheirIds(): void {
+		$this->requirePlugin();
+		[ $first, $second, $third ] = self::factory()->post->create_many( 3 );
+		[ $first_clone, $second_clone ] = $this->postCloneSelects( 'post_clone_multiple', [ [ $first, $second ], [ $third ] ], [
+			'multiple' => true,
+		] );
+
+		$this->assertSelectIds( $first_clone, [ $first, $second ] );
+		$this->assertSelectIds( $second_clone, [ $third ] );
+	}
+
+	private function assertSelectIds( string $select, array $ids ): void {
+		$this->assertSame( count( $ids ), substr_count( $select, '<option' ) );
+		foreach ( $ids as $id ) {
+			$this->assertStringContainsString( 'value="' . $id . '"', $select );
+		}
+	}
+
+	private function requirePlugin(): void {
+		if ( ! defined( 'RWMB_VER' ) ) {
+			$this->markTestSkipped( 'Meta Box is not active' );
+		}
+	}
+
+	private function postCloneSelects( string $id, array $meta, array $overrides ): array {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$host = self::factory()->post->create();
+		update_post_meta( $host, $id, $meta );
+
+		$field = RWMB_Field::call( 'normalize', array_merge( [
+			'id'    => $id,
+			'type'  => 'post',
+			'clone' => true,
+		], $overrides ) );
+
+		ob_start();
+		RWMB_Post_Field::show( $field, true, $host );
+		$selects = $this->selects( ob_get_clean() );
+		array_shift( $selects ); // Clone template.
+
+		return $selects;
+	}
+
+	private function selects( string $html ): array {
+		preg_match_all( '#<select.*?</select>#s', $html, $selects );
+		return $selects[0];
+	}
+
 	public function testSelectMultipleField() {
 		if ( ! defined( 'RWMB_VER' ) ) {
 			$this->markTestSkipped( 'Meta Box is not active' );
