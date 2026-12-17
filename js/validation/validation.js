@@ -350,11 +350,12 @@
 				onkeyup: validate
 			} );
 
-			$( '#tag-name' ).on( 'blur', validate );
+			// The form is initialized again after each term is added: remove the previous handlers first.
+			$( '#tag-name' ).off( 'blur.rwmbTerm' ).on( 'blur.rwmbTerm', validate );
 			// Run after MB Conditional Logic shows or hides fields, which happens later in the same event.
 			// It also hides fields after the page loads and fires "cl_hide" for all hidden inputs: validate once for all of them.
 			let timer;
-			this.$form.on( 'change input cl_hide', rwmb.inputSelectors, () => {
+			this.$form.off( '.rwmbTerm' ).on( 'change.rwmbTerm input.rwmbTerm cl_hide.rwmbTerm', rwmb.inputSelectors, () => {
 				clearTimeout( timer );
 				timer = setTimeout( validate );
 			} );
