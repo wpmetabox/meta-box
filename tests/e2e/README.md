@@ -14,6 +14,7 @@ meta-box/tests/e2e/
 ├── fixtures.php           # Meta Box's own test field groups
 ├── basic.spec.js          # Meta Box's own specs (classic editor)
 ├── block-editor.spec.js   # Meta Box's own specs (block editor)
+├── validation.spec.js     # Meta Box's own specs (validation)
 └── cleanup.spec.js        # Checks the cleanup keeps real posts
 ```
 
@@ -51,7 +52,7 @@ Environment variables (all optional):
 ## Writing specs
 
 - Put `*.spec.js` in the plugin's `tests/e2e/` and import from Meta Box: `require( '../../../meta-box/tests/e2e/fixtures' )`.
-- Register test field groups in the plugin's `tests/e2e/fixtures.php` with the `rwmb_meta_boxes` filter, for the `mb_e2e` post type. Use IDs starting with `e2e_` and unique across plugins. The file loads only during a test run.
+- Register test field groups in the plugin's `tests/e2e/fixtures.php` with the `rwmb_meta_boxes` filter, for the `mb_e2e` post type. Use IDs starting with `e2e_` and unique across plugins. The file loads only during a test run. Fields that can block saving (e.g. required fields) go in a post type of their own, so they don't break other tests (see `mb_e2e_validation` in Meta Box's `fixtures.php`).
 - Posts of the `mb_e2e` post type and every post created from the test browser (including auto-drafts and imports) are deleted before and after each run. The browser sends an `mb_e2e` cookie and the mu-plugin marks the posts it creates with the `_mb_e2e` meta. Posts created another way need that meta to be cleaned up: use `createPost()`.
 - Every test fails on JavaScript errors in its pages.
 - Don't run two test runs at the same time on the same site: each run's cleanup deletes the other's posts.
