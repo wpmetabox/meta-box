@@ -231,7 +231,8 @@
 
 		getSettings() {
 			this.settings = {
-				ignore: ':not(.rwmb-media,.rwmb-image_select,.rwmb-wysiwyg,.rwmb-color,.rwmb-map,.rwmb-osm,.rwmb-switch,[class|="rwmb"]), .rwmb-clone-template *',
+				// Fields hidden by MB Conditional Logic are inside [data-visible="hidden"]. Don't use :hidden, because fields in collapsed groups or inactive tabs must be validated.
+				ignore: ':not(.rwmb-media,.rwmb-image_select,.rwmb-wysiwyg,.rwmb-color,.rwmb-map,.rwmb-osm,.rwmb-switch,[class|="rwmb"]), .rwmb-clone-template *, [data-visible="hidden"] *',
 				errorPlacement: function ( error, element ) {
 					error.appendTo( element.closest( '.rwmb-input' ) );
 				},
@@ -350,7 +351,13 @@
 			} );
 
 			$( '#tag-name' ).on( 'blur', validate );
-			this.$form.on( 'change input', rwmb.inputSelectors, validate );
+			// Run after MB Conditional Logic shows or hides fields, which happens later in the same event.
+			// It also hides fields after the page loads and fires "cl_hide" for all hidden inputs: validate once for all of them.
+			let timer;
+			this.$form.on( 'change input cl_hide', rwmb.inputSelectors, () => {
+				clearTimeout( timer );
+				timer = setTimeout( validate );
+			} );
 			validate();
 		}
 	}
