@@ -354,8 +354,9 @@
 			$( '#tag-name' ).off( 'blur.rwmbTerm' ).on( 'blur.rwmbTerm', validate );
 			// Run after MB Conditional Logic shows or hides fields, which happens later in the same event.
 			// It also hides fields after the page loads and fires "cl_hide" for all hidden inputs: validate once for all of them.
+			// All inputs, not only Meta Box ones: conditions can use core fields like #parent.
 			let timer;
-			this.$form.off( '.rwmbTerm' ).on( 'change.rwmbTerm input.rwmbTerm cl_hide.rwmbTerm', rwmb.inputSelectors, () => {
+			this.$form.off( '.rwmbTerm' ).on( 'change.rwmbTerm input.rwmbTerm cl_hide.rwmbTerm', () => {
 				clearTimeout( timer );
 				timer = setTimeout( validate );
 			} );
