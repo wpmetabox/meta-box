@@ -171,4 +171,120 @@ class StdTest extends WP_UnitTestCase {
 
 		$this->assertEquals( $group_std, $std );
 	}
+
+	public function testIsSavedIgnoresTaxonomyField() {
+		if ( ! defined( 'RWMB_VER' ) ) {
+			$this->markTestSkipped( 'Meta Box is not active' );
+		}
+
+		$post_id = $this->factory->post->create();
+		$term_id = $this->factory->term->create( [ 'taxonomy' => 'category' ] );
+		wp_set_object_terms( $post_id, [ $term_id ], 'category' );
+
+		$meta_box = new RW_Meta_Box( [
+			'id'     => 'test-std-taxonomy',
+			'title'  => 'Test std',
+			'fields' => [
+				[
+					'id'   => 'my_text',
+					'name' => 'Text',
+					'type' => 'text',
+					'std'  => 'DEFAULT',
+				],
+				[
+					'id'       => 'my_tax',
+					'name'     => 'Category',
+					'type'     => 'taxonomy',
+					'taxonomy' => 'category',
+				],
+			],
+		] );
+		$meta_box->set_object_id( $post_id );
+
+		$this->assertFalse( $meta_box->is_saved() );
+
+		update_post_meta( $post_id, 'my_text', 'abc' );
+
+		$this->assertTrue( $meta_box->is_saved() );
+	}
+
+	public function testIsSavedWithCloneableMultipleTaxonomyAdvanced() {
+		if ( ! defined( 'RWMB_VER' ) ) {
+			$this->markTestSkipped( 'Meta Box is not active' );
+		}
+
+		$post_id    = $this->factory->post->create();
+		$text_field = [
+			'id'   => 'my_text',
+			'name' => 'Text',
+			'type' => 'text',
+			'std'  => 'DEFAULT',
+		];
+
+		$meta_box_tree = new RW_Meta_Box( [
+			'id'     => 'test-std-tax-adv-tree',
+			'title'  => 'Test std',
+			'fields' => [
+				$text_field,
+				[
+					'id'         => 'my_tax_tree',
+					'name'       => 'Category',
+					'type'       => 'taxonomy_advanced',
+					'taxonomy'   => 'category',
+					'field_type' => 'select_tree',
+					'clone'      => true,
+				],
+			],
+		] );
+		$meta_box_tree->set_object_id( $post_id );
+
+		$this->assertFalse( $meta_box_tree->is_saved() );
+
+		$meta_box_multiple = new RW_Meta_Box( [
+			'id'     => 'test-std-tax-adv-multiple',
+			'title'  => 'Test std',
+			'fields' => [
+				$text_field,
+				[
+					'id'       => 'my_tax_multiple',
+					'name'     => 'Category',
+					'type'     => 'taxonomy_advanced',
+					'taxonomy' => 'category',
+					'multiple' => true,
+					'clone'    => true,
+				],
+			],
+		] );
+		$meta_box_multiple->set_object_id( $post_id );
+
+		$this->assertFalse( $meta_box_multiple->is_saved() );
+	}
+
+	public function testTaxonomyMetaWhenMetaBoxNotSaved() {
+		if ( ! defined( 'RWMB_VER' ) ) {
+			$this->markTestSkipped( 'Meta Box is not active' );
+		}
+
+		$post_id     = $this->factory->post->create();
+		$term_id     = $this->factory->term->create( [ 'taxonomy' => 'category' ] );
+		$std_term_id = $this->factory->term->create( [ 'taxonomy' => 'category' ] );
+		wp_set_object_terms( $post_id, [ $term_id ], 'category' );
+
+		$taxonomy_field = RWMB_Field::call( 'normalize', [
+			'id'       => 'my_tax',
+			'type'     => 'taxonomy',
+			'taxonomy' => 'category',
+		] );
+
+		$this->assertEquals( $term_id, RWMB_Field::call( $taxonomy_field, 'meta', $post_id, false ) );
+
+		$taxonomy_advanced_field = RWMB_Field::call( 'normalize', [
+			'id'       => 'my_tax_adv',
+			'type'     => 'taxonomy_advanced',
+			'taxonomy' => 'category',
+			'std'      => $std_term_id,
+		] );
+
+		$this->assertEquals( $std_term_id, RWMB_Field::call( $taxonomy_advanced_field, 'meta', $post_id, false ) );
+	}
 }
