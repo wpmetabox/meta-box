@@ -364,7 +364,7 @@ class RW_Meta_Box {
 	 */
 	public function is_saved() {
 		foreach ( $this->fields as $field ) {
-			if ( empty( $field['id'] ) ) {
+			if ( empty( $field['id'] ) || 'taxonomy' === $field['type'] ) {
 				continue;
 			}
 
