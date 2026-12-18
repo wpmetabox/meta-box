@@ -369,7 +369,7 @@ class RW_Meta_Box {
 			}
 
 			$value = RWMB_Field::call( $field, 'raw_meta', $this->object_id );
-			if ( false === $value ) {
+			if ( false === $value || [] === $value ) {
 				continue;
 			}
 

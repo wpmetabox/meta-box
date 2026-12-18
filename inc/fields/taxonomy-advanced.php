@@ -48,7 +48,7 @@ class RWMB_Taxonomy_Advanced_Field extends RWMB_Taxonomy_Field {
 		$meta           = RWMB_Field::raw_meta( $object_id, $field, $args );
 
 		if ( empty( $meta ) ) {
-			return $field['multiple'] && ! $field['clone'] ? [] : '';
+			return $field['multiple'] ? [] : '';
 		}
 
 		$meta = $field['clone'] ? array_map( 'wp_parse_id_list', $meta ) : wp_parse_id_list( $meta );
