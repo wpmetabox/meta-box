@@ -29,11 +29,9 @@ jobs:
       # Keep the checkout token: opencode runs "git fetch origin <branch>", which needs auth on private repos.
       - uses: actions/checkout@v6
       # Replaces anomalyco/opencode/github@latest: opencode dropped that action, and its unauthenticated GitHub API version lookup failed on rate limits.
-      # The v1 installer resolves the latest 1.x via npm; OpenCode 2 has no "github run" command.
+      # Pin 1.19.6 from npm: OpenCode 2 has no "github run" command, and its installer can't install 1.x.
       - name: Install opencode
-        run: |
-          curl -fsSL https://opencode.ai/install | bash
-          echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
+        run: npm install -g opencode-ai@1.19.6
       - name: Run opencode review
         run: opencode github run
         env:
