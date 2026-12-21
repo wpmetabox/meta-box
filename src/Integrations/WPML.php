@@ -58,6 +58,10 @@ class WPML {
 		// Object type needed for WPML filter differs between fields.
 		$object_type = 'taxonomy_advanced' === $field['type'] ? $field['taxonomy'] : $field['post_type'];
 
+		// wpml_object_id accepts only a single type, while fields normalize it to an array.
+		$object_type = is_array( $object_type ) ? reset( $object_type ) : $object_type;
+
+
 		// Translating values, whether are stored as comma separated strings or not.
 		if ( ! str_contains( $value, ',' ) ) {
 			$value = apply_filters( 'wpml_object_id', $value, $object_type, true, $target_language );
