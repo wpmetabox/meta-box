@@ -72,7 +72,7 @@ class WPML {
 	}
 
 	/**
-	 * wpml_object_id accepts only one object type, so try each type of the field
+	 * Pass a single object type to wpml_object_id, so try each type of the field
 	 * and stop at the first one that returns a different ID.
 	 */
 	private function translate_id( $id, array $types, $language ) {
