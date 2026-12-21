@@ -19,7 +19,7 @@ class RWMB_Select_Field extends RWMB_Choice_Field {
 	 * @return string
 	 */
 	public static function html( $meta, $field ) {
-		$grouped                     = self::has_option_groups( $field['options'] );
+		$options                     = (array) $field['options'];
 		$attributes                  = self::call( 'get_attributes', $field, $meta );
 		$attributes['data-selected'] = $meta;
 		$walker                      = new RWMB_Walker_Select( $field, $meta );
@@ -30,9 +30,7 @@ class RWMB_Select_Field extends RWMB_Choice_Field {
 		if ( ! $field['multiple'] && $field['placeholder'] ) {
 			$output .= '<option value="">' . esc_html( $field['placeholder'] ) . '</option>';
 		}
-		$output .= $grouped || $field['flatten']
-			? self::render_options( $field['options'], $walker )
-			: $walker->walk( self::transform_options( $field['options'] ), 0 );
+		$output .= self::render_options( $options, $walker, $field['flatten'] ? -1 : 0 );
 		$output .= '</select>';
 		$output .= self::get_select_all_html( $field );
 		return $output;
@@ -54,23 +52,26 @@ class RWMB_Select_Field extends RWMB_Choice_Field {
 		return isset( $options[ $value ] ) ? $options[ $value ]->label : '';
 	}
 
-	private static function has_option_groups( array $options ): bool {
-		return (bool) array_filter( $options, [ self::class, 'is_option_group' ] );
-	}
-
-	private static function render_options( array $options, RWMB_Walker_Select $walker ): string {
+	private static function render_options( array $options, RWMB_Walker_Select $walker, int $depth ): string {
 		$output = '';
+		$plain  = [];
 		foreach ( $options as $value => $label ) {
 			if ( self::is_option_group( $label ) ) {
+				$output       .= self::walk_plain_options( $plain, $walker, $depth );
+				$plain         = [];
 				$group_options = self::transform_options( $label );
 				if ( $group_options ) {
 					$output .= sprintf( '<optgroup label="%s">%s</optgroup>', esc_attr( $value ), $walker->walk( $group_options, -1 ) );
 				}
 				continue;
 			}
-			$output .= $walker->walk( self::transform_options( [ $value => $label ] ), -1 );
+			$plain[ $value ] = $label;
 		}
-		return $output;
+		return $output . self::walk_plain_options( $plain, $walker, $depth );
+	}
+
+	private static function walk_plain_options( array $options, RWMB_Walker_Select $walker, int $depth ): string {
+		return $options ? $walker->walk( self::transform_options( $options ), $depth ) : '';
 	}
 
 	/**
