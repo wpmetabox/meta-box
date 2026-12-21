@@ -66,11 +66,11 @@ class RWMB_Select_Field extends RWMB_Choice_Field {
 		$choices = 0 === $depth && self::has_option_groups( $options ) ? self::flatten_options( $options ) : [];
 		foreach ( $options as $value => $label ) {
 			if ( self::is_option_group( $label ) ) {
-				$output       .= self::walk_plain_options( $plain, $walker, $depth, $choices );
-				$plain         = [];
-				$group_options = self::transform_options( $label );
-				if ( $group_options ) {
-					$output .= sprintf( '<optgroup label="%s">%s</optgroup>', esc_attr( $value ), $walker->walk( $group_options, $depth ) );
+				$output    .= self::walk_plain_options( $plain, $walker, $depth, $choices );
+				$plain      = [];
+				$group_html = self::walk_plain_options( $label, $walker, $depth, $choices );
+				if ( $group_html ) {
+					$output .= sprintf( '<optgroup label="%s">%s</optgroup>', esc_attr( $value ), $group_html );
 				}
 				continue;
 			}
@@ -84,10 +84,9 @@ class RWMB_Select_Field extends RWMB_Choice_Field {
 			return '';
 		}
 		$options = self::transform_options( $options );
-		return $choices ? self::render_indented_options( $options, $walker, $choices ) : $walker->walk( $options, $depth );
-	}
-
-	private static function render_indented_options( array $options, RWMB_Walker_Select $walker, array $choices ): string {
+		if ( ! $choices ) {
+			return $walker->walk( $options, $depth );
+		}
 		$output = '';
 		foreach ( $options as $option ) {
 			$walker->start_el( $output, $option, self::choice_depth( $option, $choices ) );
@@ -99,7 +98,7 @@ class RWMB_Select_Field extends RWMB_Choice_Field {
 		$depth  = 0;
 		$parent = $option->parent ?? '';
 		$seen   = [];
-		while ( '' !== (string) $parent && isset( $choices[ $parent ] ) && ! isset( $seen[ $parent ] ) ) {
+		while ( ! empty( $parent ) && isset( $choices[ $parent ] ) && ! isset( $seen[ $parent ] ) ) {
 			$seen[ $parent ] = true;
 			++$depth;
 			$parent = $choices[ $parent ]->parent ?? '';
