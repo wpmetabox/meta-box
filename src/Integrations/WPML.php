@@ -74,8 +74,13 @@ class WPML {
 	/**
 	 * Pass a single object type to wpml_object_id, so try each type of the field
 	 * and stop at the first one that returns a different ID.
+	 *
+	 * @param int|string  $id       Object ID.
+	 * @param string[]    $types    Post types or taxonomies of the field.
+	 * @param string|null $language Language code.
+	 * @return int|string
 	 */
-	private function translate_id( $id, array $types, $language ) {
+	private function translate_id( $id, array $types, ?string $language ) {
 		foreach ( $types as $type ) {
 			$translated = apply_filters( 'wpml_object_id', $id, $type, true, $language );
 			if ( (string) $translated !== (string) $id ) {
