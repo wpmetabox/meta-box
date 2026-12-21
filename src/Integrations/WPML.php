@@ -55,12 +55,7 @@ class WPML {
 			return $value;
 		}
 
-		// Object type needed for WPML filter differs between fields.
-		$object_type = 'taxonomy_advanced' === $field['type'] ? $field['taxonomy'] : $field['post_type'];
-
-		// wpml_object_id accepts only a single type, while fields normalize it to an array.
-		$object_type = is_array( $object_type ) ? reset( $object_type ) : $object_type;
-
+		$object_type = $this->get_object_type( $field );
 
 		// Translating values, whether are stored as comma separated strings or not.
 		if ( ! str_contains( $value, ',' ) ) {
@@ -78,6 +73,11 @@ class WPML {
 
 		$value = implode( ',', $translated_values );
 		return $value;
+	}
+
+	private function get_object_type( array $field ): string {
+		$type = 'taxonomy_advanced' === $field['type'] ? $field['taxonomy'] : $field['post_type'];
+		return (string) reset( $type );
 	}
 
 	/**
@@ -219,7 +219,7 @@ class WPML {
 			return $value;
 		}
 
-		$type             = is_array( $field['post_type'] ) ? reset( $field['post_type'] ) : $field['post_type'];
+		$type             = $this->get_object_type( $field );
 		$current_language = apply_filters( 'wpml_current_language', null );
 		return $this->get_translated_id( $value, $type, $current_language );
 	}
