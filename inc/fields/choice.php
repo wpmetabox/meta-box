@@ -53,10 +53,14 @@ abstract class RWMB_Choice_Field extends RWMB_Field {
 	}
 
 	/**
-	 * A group is a nested array of choices, not an option that merely has a null label or value.
+	 * A group is a nested array of choices. An array with both label and value keys is one option.
 	 */
 	public static function is_option_group( $option ): bool {
-		return is_array( $option ) && ! array_key_exists( 'label', $option ) && ! array_key_exists( 'value', $option );
+		if ( ! is_array( $option ) ) {
+			return false;
+		}
+		$keys = array_keys( $option );
+		return ! array_intersect( $keys, [ 'label', 'value' ] ) || (bool) array_diff( $keys, [ 'label', 'value', 'parent', 'thumbnail' ] );
 	}
 
 	/**
