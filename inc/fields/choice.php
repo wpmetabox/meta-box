@@ -57,7 +57,7 @@ abstract class RWMB_Choice_Field extends RWMB_Field {
 	}
 
 	public static function is_option_group( $option ): bool {
-		return is_array( $option ) && ! isset( $option['label'], $option['value'] );
+		return is_array( $option ) && ! isset( $option['label'] ) && ! isset( $option['value'] );
 	}
 
 	/**

@@ -29,19 +29,15 @@ class RWMB_Select_Field extends RWMB_Choice_Field {
 		if ( ! $field['multiple'] && $field['placeholder'] ) {
 			$output .= '<option value="">' . esc_html( $field['placeholder'] ) . '</option>';
 		}
-		$output .= self::has_option_groups( $field['options'] )
-			? self::render_grouped_options( $field['options'], $walker )
-			: $walker->walk( self::transform_options( $field['options'] ), $field['flatten'] ? -1 : 0 );
+		$output .= $field['flatten']
+			? self::render_options( $field['options'], $walker )
+			: $walker->walk( self::transform_options( $field['options'] ), 0 );
 		$output .= '</select>';
 		$output .= self::get_select_all_html( $field );
 		return $output;
 	}
 
-	private static function has_option_groups( $options ): bool {
-		return (bool) array_filter( (array) $options, [ __CLASS__, 'is_option_group' ] );
-	}
-
-	private static function render_grouped_options( $options, $walker ): string {
+	private static function render_options( $options, $walker ): string {
 		$output = '';
 		foreach ( (array) $options as $value => $label ) {
 			if ( self::is_option_group( $label ) ) {

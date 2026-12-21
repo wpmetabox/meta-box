@@ -80,6 +80,30 @@ class SelectOptgroupTest extends WP_UnitTestCase {
 		$this->assertSame( 'King Kong', RWMB_Choice_Field::format_single_value( $field, 'king_kong', [], 0 ) );
 	}
 
+	public function test_incomplete_option_arrays_are_skipped_not_treated_as_groups(): void {
+		$transformed = RWMB_Choice_Field::transform_options( [
+			[
+				'value'  => 5,
+				'label'  => null,
+				'parent' => 0,
+			],
+			[
+				'value' => 'only_value',
+			],
+			[
+				'label' => 'Only label',
+			],
+			'plain' => 'Plain',
+		] );
+
+		$this->assertSame( [ 'plain' ], array_keys( $transformed ) );
+		$this->assertFalse( RWMB_Choice_Field::is_option_group( [
+			'value'  => 5,
+			'label'  => null,
+			'parent' => 0,
+		] ) );
+	}
+
 	public function test_flat_and_hierarchical_html_unchanged(): void {
 		$flat = $this->html( [
 			'id'      => 's_flat',
