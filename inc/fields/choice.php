@@ -41,15 +41,23 @@ abstract class RWMB_Choice_Field extends RWMB_Field {
 		$transformed = [];
 		$options     = (array) $options;
 		foreach ( $options as $value => $label ) {
+			if ( self::is_option_group( $label ) ) {
+				$transformed += self::transform_options( $label );
+				continue;
+			}
 			$option = is_array( $label ) ? $label : [
 				'label' => (string) $label,
 				'value' => (string) $value,
 			];
-			if ( isset( $option['label'] ) && isset( $option['value'] ) ) {
+			if ( isset( $option['label'], $option['value'] ) ) {
 				$transformed[ $option['value'] ] = (object) $option;
 			}
 		}
 		return $transformed;
+	}
+
+	public static function is_option_group( $option ): bool {
+		return is_array( $option ) && ! isset( $option['label'], $option['value'] );
 	}
 
 	/**

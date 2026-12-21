@@ -19,7 +19,6 @@ class RWMB_Select_Field extends RWMB_Choice_Field {
 	 * @return string
 	 */
 	public static function html( $meta, $field ) {
-		$options                     = self::transform_options( $field['options'] );
 		$attributes                  = self::call( 'get_attributes', $field, $meta );
 		$attributes['data-selected'] = $meta;
 		$walker                      = new RWMB_Walker_Select( $field, $meta );
@@ -30,9 +29,32 @@ class RWMB_Select_Field extends RWMB_Choice_Field {
 		if ( ! $field['multiple'] && $field['placeholder'] ) {
 			$output .= '<option value="">' . esc_html( $field['placeholder'] ) . '</option>';
 		}
-		$output .= $walker->walk( $options, $field['flatten'] ? -1 : 0 );
+		$output .= self::has_option_groups( $field['options'] )
+			? self::render_grouped_options( $field['options'], $walker )
+			: $walker->walk( self::transform_options( $field['options'] ), $field['flatten'] ? -1 : 0 );
 		$output .= '</select>';
 		$output .= self::get_select_all_html( $field );
+		return $output;
+	}
+
+	private static function has_option_groups( $options ): bool {
+		return (bool) array_filter( (array) $options, [ __CLASS__, 'is_option_group' ] );
+	}
+
+	private static function render_grouped_options( $options, $walker ): string {
+		$output = '';
+		foreach ( (array) $options as $value => $label ) {
+			if ( self::is_option_group( $label ) ) {
+				$group_options = self::transform_options( $label );
+				if ( $group_options ) {
+					$output .= sprintf( '<optgroup label="%s">', esc_attr( $value ) );
+					$output .= $walker->walk( $group_options, -1 );
+					$output .= '</optgroup>';
+				}
+				continue;
+			}
+			$output .= $walker->walk( self::transform_options( [ $value => $label ] ), -1 );
+		}
 		return $output;
 	}
 

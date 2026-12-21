@@ -1,5 +1,6 @@
 ### Unreleased
 
+- Add optgroup support for `select` and `select_advanced` fields. Nested `options` arrays render as `<optgroup>` labels.
 - Fix the edit screen loading slowly when a post has many MB Relationships connections. Cloneable Ajax post, term, and user fields now print only each clone's saved items.
 - Fix fields hidden by MB Conditional Logic preventing posts and terms from being saved when they have validation rules
 

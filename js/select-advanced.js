@@ -13,11 +13,13 @@
 		if ( !selected ) {
 			return;
 		}
-		selected.forEach( function ( value ) {
-			var option = $select2.children( '[value="' + value + '"]' );
-			option.detach();
-			$select2.append( option );
-		} );
+		if ( !$select2.children( 'optgroup' ).length ) {
+			selected.forEach( function ( value ) {
+				var option = $select2.find( 'option[value="' + value + '"]' );
+				option.detach();
+				$select2.append( option );
+			} );
+		}
 		$select2.trigger( 'change' );
 	}
 
@@ -148,7 +150,10 @@
 		 * @see https://github.com/select2/select2/issues/3106#issuecomment-255492815
 		 */
 		$this.on( 'select2:select', function ( event ) {
-			var option = $this.children( '[value="' + event.params.data.id + '"]' );
+			if ( $this.children( 'optgroup' ).length ) {
+				return;
+			}
+			var option = $this.find( 'option[value="' + event.params.data.id + '"]' );
 			option.detach();
 			$this.append( option ).trigger( 'change' );
 		} );
