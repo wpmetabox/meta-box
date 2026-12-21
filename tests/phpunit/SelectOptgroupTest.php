@@ -61,13 +61,13 @@ class SelectOptgroupTest extends WP_UnitTestCase {
 		$this->assertTrue( strpos( $html, '<option value="plain"' ) < strpos( $html, '<optgroup' ) );
 	}
 
-	public function test_transform_sanitize_and_format_grouped_values(): void {
+	public function test_select_flattens_groups_for_sanitize_and_format(): void {
 		$options = $this->grouped_options();
-		$transformed = RWMB_Choice_Field::transform_options( $options );
+		$this->assertSame( [ 'plain' ], array_keys( RWMB_Choice_Field::transform_options( $options ) ) );
 
-		$this->assertSame( 'King Kong', $transformed['king_kong']->label );
-		$this->assertSame( 'Plain', $transformed['plain']->label );
-		$this->assertArrayNotHasKey( 'Monkeys', $transformed );
+		$flat = RWMB_Select_Field::flatten_options( $options );
+		$this->assertSame( 'King Kong', $flat['king_kong']->label );
+		$this->assertArrayNotHasKey( 'Monkeys', $flat );
 
 		$field = RWMB_Field::call( [
 			'id'      => 'sa_group',
@@ -77,31 +77,34 @@ class SelectOptgroupTest extends WP_UnitTestCase {
 
 		$this->assertSame( 'king_kong', apply_filters( 'rwmb_sanitize', 'king_kong', $field, '', 0 ) );
 		$this->assertSame( '', apply_filters( 'rwmb_sanitize', 'not_a_choice', $field, '', 0 ) );
-		$this->assertSame( 'King Kong', RWMB_Choice_Field::format_single_value( $field, 'king_kong', [], 0 ) );
+		$this->assertSame( 'King Kong', RWMB_Select_Field::format_single_value( $field, 'king_kong', [], 0 ) );
 	}
 
-	public function test_incomplete_option_arrays_are_skipped_not_treated_as_groups(): void {
+	public function test_null_option_keys_are_not_groups(): void {
+		$this->assertFalse( RWMB_Choice_Field::is_option_group( [ 'label' => null ] ) );
+		$this->assertFalse( RWMB_Choice_Field::is_option_group( [ 'value' => null ] ) );
+
 		$transformed = RWMB_Choice_Field::transform_options( [
-			[
-				'value'  => 5,
-				'label'  => null,
-				'parent' => 0,
+			[ 'label' => null ],
+			[ 'value' => null ],
+			'plain'   => 'Plain',
+		] );
+		$this->assertSame( [ 'plain' ], array_keys( $transformed ) );
+	}
+
+	public function test_flatten_false_still_renders_optgroup(): void {
+		$html = $this->html( [
+			'id'      => 's_group',
+			'type'    => 'select',
+			'flatten' => false,
+			'options' => [
+				'Fruits'  => [ 'apple' => 'Apple' ],
+				'Animals' => [ 'cat' => 'Cat' ],
 			],
-			[
-				'value' => 'only_value',
-			],
-			[
-				'label' => 'Only label',
-			],
-			'plain' => 'Plain',
 		] );
 
-		$this->assertSame( [ 'plain' ], array_keys( $transformed ) );
-		$this->assertFalse( RWMB_Choice_Field::is_option_group( [
-			'value'  => 5,
-			'label'  => null,
-			'parent' => 0,
-		] ) );
+		$this->assertStringContainsString( '<optgroup label="Fruits">', $html );
+		$this->assertStringContainsString( '<optgroup label="Animals">', $html );
 	}
 
 	public function test_flat_and_hierarchical_html_unchanged(): void {

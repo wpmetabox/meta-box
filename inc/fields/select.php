@@ -19,6 +19,7 @@ class RWMB_Select_Field extends RWMB_Choice_Field {
 	 * @return string
 	 */
 	public static function html( $meta, $field ) {
+		$grouped                     = self::has_option_groups( $field['options'] );
 		$attributes                  = self::call( 'get_attributes', $field, $meta );
 		$attributes['data-selected'] = $meta;
 		$walker                      = new RWMB_Walker_Select( $field, $meta );
@@ -29,7 +30,7 @@ class RWMB_Select_Field extends RWMB_Choice_Field {
 		if ( ! $field['multiple'] && $field['placeholder'] ) {
 			$output .= '<option value="">' . esc_html( $field['placeholder'] ) . '</option>';
 		}
-		$output .= $field['flatten']
+		$output .= $grouped || $field['flatten']
 			? self::render_options( $field['options'], $walker )
 			: $walker->walk( self::transform_options( $field['options'] ), 0 );
 		$output .= '</select>';
@@ -37,15 +38,33 @@ class RWMB_Select_Field extends RWMB_Choice_Field {
 		return $output;
 	}
 
-	private static function render_options( $options, $walker ): string {
-		$output = '';
+	/**
+	 * Flatten grouped choices for this field only. Other choice fields keep skipping nested arrays.
+	 */
+	public static function flatten_options( $options ): array {
+		$flat = [];
 		foreach ( (array) $options as $value => $label ) {
+			$flat += self::transform_options( self::is_option_group( $label ) ? $label : [ $value => $label ] );
+		}
+		return $flat;
+	}
+
+	public static function format_single_value( $field, $value, $args, $post_id ) {
+		$options = self::flatten_options( $field['options'] );
+		return isset( $options[ $value ] ) ? $options[ $value ]->label : '';
+	}
+
+	private static function has_option_groups( array $options ): bool {
+		return (bool) array_filter( $options, [ self::class, 'is_option_group' ] );
+	}
+
+	private static function render_options( array $options, RWMB_Walker_Select $walker ): string {
+		$output = '';
+		foreach ( $options as $value => $label ) {
 			if ( self::is_option_group( $label ) ) {
 				$group_options = self::transform_options( $label );
 				if ( $group_options ) {
-					$output .= sprintf( '<optgroup label="%s">', esc_attr( $value ) );
-					$output .= $walker->walk( $group_options, -1 );
-					$output .= '</optgroup>';
+					$output .= sprintf( '<optgroup label="%s">%s</optgroup>', esc_attr( $value ), $walker->walk( $group_options, -1 ) );
 				}
 				continue;
 			}

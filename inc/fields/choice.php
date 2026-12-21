@@ -41,10 +41,6 @@ abstract class RWMB_Choice_Field extends RWMB_Field {
 		$transformed = [];
 		$options     = (array) $options;
 		foreach ( $options as $value => $label ) {
-			if ( self::is_option_group( $label ) ) {
-				$transformed += self::transform_options( $label );
-				continue;
-			}
 			$option = is_array( $label ) ? $label : [
 				'label' => (string) $label,
 				'value' => (string) $value,
@@ -56,8 +52,11 @@ abstract class RWMB_Choice_Field extends RWMB_Field {
 		return $transformed;
 	}
 
+	/**
+	 * A group is a nested array of choices, not an option that merely has a null label or value.
+	 */
 	public static function is_option_group( $option ): bool {
-		return is_array( $option ) && ! isset( $option['label'] ) && ! isset( $option['value'] );
+		return is_array( $option ) && ! array_key_exists( 'label', $option ) && ! array_key_exists( 'value', $option );
 	}
 
 	/**
