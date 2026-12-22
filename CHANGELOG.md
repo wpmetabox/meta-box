@@ -2,6 +2,7 @@
 
 - Fix the edit screen loading slowly when a post has many MB Relationships connections. Cloneable Ajax post, term, and user fields now print only each clone's saved items.
 - Fix fields hidden by MB Conditional Logic preventing posts and terms from being saved when they have validation rules
+- Fix default values not showing in meta boxes with a taxonomy field when the post already has terms, or with a cloneable multiple taxonomy advanced field
 - Fix WPML duplicate not translating IDs of post and taxonomy advanced fields: IDs now map to the translated post/term instead of keeping the original ID (#1768)
 
 ### 5.15.7 - 2026-12-08

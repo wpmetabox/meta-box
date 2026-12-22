@@ -214,6 +214,13 @@ class RWMB_Taxonomy_Field extends RWMB_Object_Choice_Field {
 		return $field['multiple'] ? $meta : reset( $meta );
 	}
 
+	public static function meta( $post_id, $saved, $field ) {
+		// Terms belong to the post, not to the meta box. Show them before the first save of the meta box.
+		$saved = $saved || ( 'taxonomy' === $field['type'] && self::raw_meta( $post_id, $field ) );
+
+		return parent::meta( $post_id, $saved, $field );
+	}
+
 	/**
 	 * Get the field value.
 	 * Return list of post term objects.

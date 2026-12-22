@@ -364,24 +364,12 @@ class RW_Meta_Box {
 	 */
 	public function is_saved() {
 		foreach ( $this->fields as $field ) {
-			if ( empty( $field['id'] ) ) {
+			if ( empty( $field['id'] ) || 'taxonomy' === $field['type'] ) {
 				continue;
 			}
 
 			$value = RWMB_Field::call( $field, 'raw_meta', $this->object_id );
-			if ( false === $value ) {
-				continue;
-			}
-
-			$single = ! $field['multiple'];
-			if ( $field['clone'] ) {
-				$single = ! $field['clone_as_multiple'];
-			}
-
-			if (
-				( $single && '' !== $value )
-				|| ( ! $single && is_array( $value ) && [] !== $value )
-			) {
+			if ( ! in_array( $value, [ false, '', [] ], true ) ) {
 				return true;
 			}
 		}
