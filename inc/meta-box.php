@@ -369,19 +369,7 @@ class RW_Meta_Box {
 			}
 
 			$value = RWMB_Field::call( $field, 'raw_meta', $this->object_id );
-			if ( false === $value || [] === $value ) {
-				continue;
-			}
-
-			$single = ! $field['multiple'];
-			if ( $field['clone'] ) {
-				$single = ! $field['clone_as_multiple'];
-			}
-
-			if (
-				( $single && '' !== $value )
-				|| ( ! $single && is_array( $value ) && [] !== $value )
-			) {
+			if ( ! in_array( $value, [ false, '', [] ], true ) ) {
 				return true;
 			}
 		}

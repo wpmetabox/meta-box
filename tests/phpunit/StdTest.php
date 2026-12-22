@@ -213,51 +213,34 @@ class StdTest extends WP_UnitTestCase {
 			$this->markTestSkipped( 'Meta Box is not active' );
 		}
 
-		$post_id    = $this->factory->post->create();
-		$text_field = [
-			'id'   => 'my_text',
-			'name' => 'Text',
-			'type' => 'text',
-			'std'  => 'DEFAULT',
+		$post_id  = $this->factory->post->create();
+		$variants = [
+			'tree'     => [ 'field_type' => 'select_tree' ],
+			'multiple' => [ 'multiple' => true ],
 		];
 
-		$meta_box_tree = new RW_Meta_Box( [
-			'id'     => 'test-std-tax-adv-tree',
-			'title'  => 'Test std',
-			'fields' => [
-				$text_field,
-				[
-					'id'         => 'my_tax_tree',
-					'name'       => 'Category',
-					'type'       => 'taxonomy_advanced',
-					'taxonomy'   => 'category',
-					'field_type' => 'select_tree',
-					'clone'      => true,
+		foreach ( $variants as $name => $settings ) {
+			$meta_box = new RW_Meta_Box( [
+				'id'     => "test-std-tax-adv-$name",
+				'title'  => 'Test std',
+				'fields' => [
+					[
+						'id'   => 'my_text',
+						'type' => 'text',
+						'std'  => 'DEFAULT',
+					],
+					[
+						'id'       => "my_tax_$name",
+						'type'     => 'taxonomy_advanced',
+						'taxonomy' => 'category',
+						'clone'    => true,
+					] + $settings,
 				],
-			],
-		] );
-		$meta_box_tree->set_object_id( $post_id );
+			] );
+			$meta_box->set_object_id( $post_id );
 
-		$this->assertFalse( $meta_box_tree->is_saved() );
-
-		$meta_box_multiple = new RW_Meta_Box( [
-			'id'     => 'test-std-tax-adv-multiple',
-			'title'  => 'Test std',
-			'fields' => [
-				$text_field,
-				[
-					'id'       => 'my_tax_multiple',
-					'name'     => 'Category',
-					'type'     => 'taxonomy_advanced',
-					'taxonomy' => 'category',
-					'multiple' => true,
-					'clone'    => true,
-				],
-			],
-		] );
-		$meta_box_multiple->set_object_id( $post_id );
-
-		$this->assertFalse( $meta_box_multiple->is_saved() );
+			$this->assertFalse( $meta_box->is_saved(), $name );
+		}
 	}
 
 	public function testTaxonomyMetaWhenMetaBoxNotSaved() {
