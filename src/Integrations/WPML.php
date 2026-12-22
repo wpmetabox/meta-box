@@ -55,25 +55,45 @@ class WPML {
 			return $value;
 		}
 
-		// Object type needed for WPML filter differs between fields.
-		$object_type = 'taxonomy_advanced' === $field['type'] ? $field['taxonomy'] : $field['post_type'];
+		$types = $this->get_object_types( $field );
 
 		// Translating values, whether are stored as comma separated strings or not.
 		if ( ! str_contains( $value, ',' ) ) {
-			$value = apply_filters( 'wpml_object_id', $value, $object_type, true, $target_language );
-			return $value;
+			return $this->translate_id( $value, $types, $target_language );
 		}
 
 		// Dealing with IDs stored as comma separated strings.
 		$translated_values = [];
-		$values            = explode( ',', $value );
-
-		foreach ( $values as $v ) {
-			$translated_values[] = apply_filters( 'wpml_object_id', $v, $object_type, true, $target_language );
+		foreach ( explode( ',', $value ) as $v ) {
+			$translated_values[] = $this->translate_id( $v, $types, $target_language );
 		}
 
-		$value = implode( ',', $translated_values );
-		return $value;
+		return implode( ',', $translated_values );
+	}
+
+	/**
+	 * Pass a single object type to wpml_object_id, so try each type of the field
+	 * and stop at the first one that returns a different ID.
+	 *
+	 * @param int|string  $id       Object ID.
+	 * @param string[]    $types    Post types or taxonomies of the field.
+	 * @param string|null $language Language code.
+	 * @return int|string
+	 */
+	private function translate_id( $id, array $types, ?string $language ) {
+		foreach ( $types as $type ) {
+			$translated = apply_filters( 'wpml_object_id', $id, $type, true, $language );
+			if ( (string) $translated !== (string) $id ) {
+				return $translated;
+			}
+		}
+
+		return $id;
+	}
+
+	private function get_object_types( array $field ): array {
+		$types = 'taxonomy_advanced' === $field['type'] ? $field['taxonomy'] : $field['post_type'];
+		return array_values( array_filter( (array) $types ) );
 	}
 
 	/**
@@ -215,18 +235,18 @@ class WPML {
 			return $value;
 		}
 
-		$type             = is_array( $field['post_type'] ) ? reset( $field['post_type'] ) : $field['post_type'];
+		$types            = $this->get_object_types( $field );
 		$current_language = apply_filters( 'wpml_current_language', null );
-		return $this->get_translated_id( $value, $type, $current_language );
+		return $this->get_translated_id( $value, $types, $current_language );
 	}
 
-	private function get_translated_id( $id, $type, $current_language ) {
+	private function get_translated_id( $id, array $types, $current_language ) {
 		if ( is_array( $id ) ) {
-			return array_map( function ( $sub_id ) use ( $type, $current_language ) {
-				return $this->get_translated_id( $sub_id, $type, $current_language );
+			return array_map( function ( $sub_id ) use ( $types, $current_language ) {
+				return $this->get_translated_id( $sub_id, $types, $current_language );
 			}, $id );
 		}
 
-		return is_numeric( $id ) ? apply_filters( 'wpml_object_id', $id, $type, true, $current_language ) : $id;
+		return is_numeric( $id ) ? $this->translate_id( $id, $types, $current_language ) : $id;
 	}
 }
