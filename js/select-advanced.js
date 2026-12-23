@@ -6,11 +6,9 @@
 
 	function moveOptionToEnd( $select, value ) {
 		// Grouped options stay in place so the saved order matches a native select.
-		if ( $select.children( 'optgroup' ).length ) {
-			return;
+		if ( !$select.children( 'optgroup' ).length ) {
+			$select.append( $select.children( '[value="' + value + '"]' ) );
 		}
-		var option = $select.find( 'option[value="' + value + '"]' );
-		option.parent().append( option );
 	}
 
 	/**

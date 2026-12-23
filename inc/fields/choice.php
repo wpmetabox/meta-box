@@ -53,16 +53,6 @@ abstract class RWMB_Choice_Field extends RWMB_Field {
 	}
 
 	/**
-	 * A group is a nested array of choices. An array with both label and value keys is one option.
-	 */
-	public static function is_option_group( $option ): bool {
-		if ( ! is_array( $option ) || ( array_key_exists( 'label', $option ) && array_key_exists( 'value', $option ) ) ) {
-			return false;
-		}
-		return (bool) array_filter( $option, fn( $item, $key ) => isset( $item ) || ! in_array( $key, [ 'label', 'value' ], true ), ARRAY_FILTER_USE_BOTH );
-	}
-
-	/**
 	 * Format a single value for the helper functions. Sub-fields should overwrite this method if necessary.
 	 *
 	 * @param array    $field   Field parameters.

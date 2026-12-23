@@ -37,15 +37,24 @@ class RWMB_Select_Field extends RWMB_Choice_Field {
 	}
 
 	/**
-	 * Flatten grouped choices for this field only. Other choice fields keep skipping nested arrays.
+	 * A group is a nested array of choices. An array with a label or a value is one option.
+	 */
+	public static function is_option_group( $option ): bool {
+		return is_array( $option ) && ! isset( $option['label'] ) && ! isset( $option['value'] );
+	}
+
+	/**
+	 * Put grouped choices into one list. Only select fields support groups.
 	 */
 	public static function flatten_options( $options ): array {
-		$flat = [];
+		$choices = [];
 		foreach ( (array) $options as $value => $label ) {
-			$choices = self::is_option_group( $label ) ? $label : [ $value => $label ];
-			$flat    = array_replace( $flat, self::transform_options( $choices ) );
+			$group = self::is_option_group( $label ) ? $label : [ $value => $label ];
+			foreach ( self::transform_options( $group ) as $key => $option ) {
+				$choices[ $key ] = $option;
+			}
 		}
-		return $flat;
+		return $choices;
 	}
 
 	public static function format_single_value( $field, $value, $args, $post_id ) {
