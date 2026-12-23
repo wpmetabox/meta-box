@@ -40,12 +40,8 @@ class RWMB_Select_Field extends RWMB_Choice_Field {
 	 * Flatten grouped choices for this field only. Other choice fields keep skipping nested arrays.
 	 */
 	public static function flatten_options( $options ): array {
-		$options = (array) $options;
-		if ( ! array_filter( $options, [ self::class, 'is_option_group' ] ) ) {
-			return self::transform_options( $options );
-		}
 		$flat = [];
-		foreach ( $options as $value => $label ) {
+		foreach ( (array) $options as $value => $label ) {
 			$choices = self::is_option_group( $label ) ? $label : [ $value => $label ];
 			$flat    = array_replace( $flat, self::transform_options( $choices ) );
 		}
@@ -65,12 +61,16 @@ class RWMB_Select_Field extends RWMB_Choice_Field {
 				$plain[ $value ] = $label;
 				continue;
 			}
-			$output .= $walker->walk( self::transform_options( $plain ), $depth );
+			$output .= self::walk_options( $plain, $walker, $depth );
 			$plain   = [];
-			$group   = $walker->walk( self::transform_options( $label ), $depth );
+			$group   = self::walk_options( $label, $walker, $depth );
 			$output .= $group ? sprintf( '<optgroup label="%s">%s</optgroup>', esc_attr( $value ), $group ) : '';
 		}
-		return $output . $walker->walk( self::transform_options( $plain ), $depth );
+		return $output . self::walk_options( $plain, $walker, $depth );
+	}
+
+	private static function walk_options( array $options, RWMB_Walker_Select $walker, int $depth ): string {
+		return $walker->walk( array_values( self::transform_options( $options ) ), $depth );
 	}
 
 	/**

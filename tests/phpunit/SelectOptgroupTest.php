@@ -220,6 +220,20 @@ class SelectOptgroupTest extends WP_UnitTestCase {
 			] )
 		);
 		$this->assertSame(
+			'<select  id="s_cross_first" class="rwmb-select" name="s_cross_first"><optgroup label="Nhóm"><option value="c" >Child</option></optgroup><option value="p" >Parent</option></select>',
+			$this->html( [
+				'id'      => 's_cross_first',
+				'type'    => 'select',
+				'flatten' => false,
+				'options' => [
+					'Nhóm' => [
+						[ 'value' => 'c', 'label' => 'Child', 'parent' => 'p' ],
+					],
+					[ 'value' => 'p', 'label' => 'Parent' ],
+				],
+			] )
+		);
+		$this->assertSame(
 			'<select  id="s_zero" class="rwmb-select" name="s_zero"><option value="0" >Zero</option><optgroup label="Nhóm"><option value="a" >A</option></optgroup><option value="5" >Five</option></select>',
 			$this->html( [
 				'id'      => 's_zero',
