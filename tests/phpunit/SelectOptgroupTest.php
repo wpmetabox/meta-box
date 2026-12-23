@@ -39,6 +39,7 @@ class SelectOptgroupTest extends WP_UnitTestCase {
 	public function test_null_option_keys_are_not_groups(): void {
 		$this->assertFalse( RWMB_Choice_Field::is_option_group( [ 'label' => null ] ) );
 		$this->assertFalse( RWMB_Choice_Field::is_option_group( [ 'value' => null ] ) );
+		$this->assertFalse( RWMB_Choice_Field::is_option_group( [ 'value' => 'a', 'label' => null ] ) );
 		$this->assertFalse( RWMB_Choice_Field::is_option_group( [ 'label' => 'Nhãn', 'value' => 'Giá trị' ] ) );
 		$this->assertFalse( RWMB_Choice_Field::is_option_group( [ 'value' => 'a', 'label' => 'A', 'disabled' => true ] ) );
 		$this->assertTrue( RWMB_Choice_Field::is_option_group( [ 'label' => 'Nhãn', 'foo' => 'Foo' ] ) );
@@ -91,6 +92,18 @@ class SelectOptgroupTest extends WP_UnitTestCase {
 				],
 			] )
 		);
+		$field = RWMB_Field::call( [
+			'id'      => 's_incomplete',
+			'type'    => 'select',
+			'options' => [
+				[ 'value' => 'a', 'label' => null ],
+			],
+		], 'normalize' );
+		$this->assertSame(
+			'<select  id="s_incomplete" class="rwmb-select" name="s_incomplete"></select>',
+			RWMB_Field::call( $field, 'html', '' )
+		);
+		$this->assertSame( '', apply_filters( 'rwmb_sanitize', 'a', $field, '', 0 ) );
 	}
 
 	public function test_null_options_render_an_empty_select(): void {
@@ -104,7 +117,7 @@ class SelectOptgroupTest extends WP_UnitTestCase {
 		);
 	}
 
-	public function test_flatten_false_keeps_child_indent_beside_optgroup(): void {
+	public function test_flatten_false_with_option_groups(): void {
 		$html = $this->html( [
 			'id'      => 's_mixed',
 			'type'    => 'select',
@@ -122,7 +135,7 @@ class SelectOptgroupTest extends WP_UnitTestCase {
 		);
 
 		$this->assertSame(
-			'<select  id="s_after" class="rwmb-select" name="s_after"><option value="p" >Parent</option><optgroup label="Nhóm"><option value="a" >A</option></optgroup><option value="c" >&nbsp;&nbsp;&nbsp;&nbsp;Child</option></select>',
+			'<select  id="s_after" class="rwmb-select" name="s_after"><option value="p" >Parent</option><optgroup label="Nhóm"><option value="a" >A</option></optgroup><option value="c" >Child</option></select>',
 			$this->html( [
 				'id'      => 's_after',
 				'type'    => 'select',
@@ -131,6 +144,36 @@ class SelectOptgroupTest extends WP_UnitTestCase {
 					[ 'value' => 'p', 'label' => 'Parent' ],
 					'Nhóm' => [ 'a' => 'A' ],
 					[ 'value' => 'c', 'label' => 'Child', 'parent' => 'p' ],
+				],
+			] )
+		);
+		$this->assertSame(
+			'<select  id="s_order" class="rwmb-select" name="s_order"><option value="p" >Parent</option><option value="c" >&nbsp;&nbsp;&nbsp;&nbsp;Child</option><option value="o" >Other</option><optgroup label="Group"><option value="a" >A</option></optgroup></select>',
+			$this->html( [
+				'id'      => 's_order',
+				'type'    => 'select',
+				'flatten' => false,
+				'options' => [
+					[ 'value' => 'p', 'label' => 'Parent' ],
+					[ 'value' => 'o', 'label' => 'Other' ],
+					[ 'value' => 'c', 'label' => 'Child', 'parent' => 'p' ],
+					'Group' => [ 'a' => 'A' ],
+				],
+			] )
+		);
+		$this->assertSame(
+			'<select  id="s_child_first" class="rwmb-select" name="s_child_first"><option value="p" >Parent</option><option value="c" >&nbsp;&nbsp;&nbsp;&nbsp;Child</option><optgroup label="Group"><option value="gp" >Group parent</option><option value="gc" >&nbsp;&nbsp;&nbsp;&nbsp;Group child</option></optgroup></select>',
+			$this->html( [
+				'id'      => 's_child_first',
+				'type'    => 'select',
+				'flatten' => false,
+				'options' => [
+					[ 'value' => 'c', 'label' => 'Child', 'parent' => 'p' ],
+					[ 'value' => 'p', 'label' => 'Parent' ],
+					'Group' => [
+						[ 'value' => 'gc', 'label' => 'Group child', 'parent' => 'gp' ],
+						[ 'value' => 'gp', 'label' => 'Group parent' ],
+					],
 				],
 			] )
 		);
@@ -149,7 +192,7 @@ class SelectOptgroupTest extends WP_UnitTestCase {
 			] )
 		);
 		$this->assertSame(
-			'<select  id="s_cross" class="rwmb-select" name="s_cross"><option value="p" >Parent</option><optgroup label="Nhóm"><option value="c" >&nbsp;&nbsp;&nbsp;&nbsp;Child</option></optgroup></select>',
+			'<select  id="s_cross" class="rwmb-select" name="s_cross"><option value="p" >Parent</option><optgroup label="Nhóm"><option value="c" >Child</option></optgroup></select>',
 			$this->html( [
 				'id'      => 's_cross',
 				'type'    => 'select',
@@ -163,7 +206,7 @@ class SelectOptgroupTest extends WP_UnitTestCase {
 			] )
 		);
 		$this->assertSame(
-			'<select  id="s_cross_rev" class="rwmb-select" name="s_cross_rev"><optgroup label="Nhóm"><option value="p" >Parent</option></optgroup><option value="c" >&nbsp;&nbsp;&nbsp;&nbsp;Child</option></select>',
+			'<select  id="s_cross_rev" class="rwmb-select" name="s_cross_rev"><optgroup label="Nhóm"><option value="p" >Parent</option></optgroup><option value="c" >Child</option></select>',
 			$this->html( [
 				'id'      => 's_cross_rev',
 				'type'    => 'select',

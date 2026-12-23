@@ -41,12 +41,13 @@ class RWMB_Select_Field extends RWMB_Choice_Field {
 	 */
 	public static function flatten_options( $options ): array {
 		$options = (array) $options;
-		if ( ! self::has_option_groups( $options ) ) {
+		if ( ! array_filter( $options, [ self::class, 'is_option_group' ] ) ) {
 			return self::transform_options( $options );
 		}
 		$flat = [];
 		foreach ( $options as $value => $label ) {
-			$flat += self::transform_options( self::is_option_group( $label ) ? $label : [ $value => $label ] );
+			$choices = self::is_option_group( $label ) ? $label : [ $value => $label ];
+			$flat    = array_replace( $flat, self::transform_options( $choices ) );
 		}
 		return $flat;
 	}
@@ -56,54 +57,20 @@ class RWMB_Select_Field extends RWMB_Choice_Field {
 		return isset( $options[ $value ] ) ? $options[ $value ]->label : '';
 	}
 
-	private static function has_option_groups( array $options ): bool {
-		return (bool) array_filter( $options, [ self::class, 'is_option_group' ] );
-	}
-
 	private static function render_options( array $options, RWMB_Walker_Select $walker, int $depth ): string {
-		$output  = '';
-		$plain   = [];
-		$choices = 0 === $depth && self::has_option_groups( $options ) ? self::flatten_options( $options ) : [];
+		$output = '';
+		$plain  = [];
 		foreach ( $options as $value => $label ) {
-			if ( self::is_option_group( $label ) ) {
-				$output    .= self::walk_plain_options( $plain, $walker, $depth, $choices );
-				$plain      = [];
-				$group_html = self::walk_plain_options( $label, $walker, $depth, $choices );
-				if ( $group_html ) {
-					$output .= sprintf( '<optgroup label="%s">%s</optgroup>', esc_attr( $value ), $group_html );
-				}
+			if ( ! self::is_option_group( $label ) ) {
+				$plain[ $value ] = $label;
 				continue;
 			}
-			$plain[ $value ] = $label;
+			$output .= $walker->walk( self::transform_options( $plain ), $depth );
+			$plain   = [];
+			$group   = $walker->walk( self::transform_options( $label ), $depth );
+			$output .= $group ? sprintf( '<optgroup label="%s">%s</optgroup>', esc_attr( $value ), $group ) : '';
 		}
-		return $output . self::walk_plain_options( $plain, $walker, $depth, $choices );
-	}
-
-	private static function walk_plain_options( array $options, RWMB_Walker_Select $walker, int $depth, array $choices ): string {
-		if ( ! $options ) {
-			return '';
-		}
-		$options = self::transform_options( $options );
-		if ( ! $choices ) {
-			return $walker->walk( $options, $depth );
-		}
-		$output = '';
-		foreach ( $options as $option ) {
-			$walker->start_el( $output, $option, self::choice_depth( $option, $choices ) );
-		}
-		return $output;
-	}
-
-	private static function choice_depth( object $option, array $choices ): int {
-		$depth  = 0;
-		$parent = $option->parent ?? '';
-		$seen   = [];
-		while ( ! empty( $parent ) && isset( $choices[ $parent ] ) && ! isset( $seen[ $parent ] ) ) {
-			$seen[ $parent ] = true;
-			++$depth;
-			$parent = $choices[ $parent ]->parent ?? '';
-		}
-		return $depth;
+		return $output . $walker->walk( self::transform_options( $plain ), $depth );
 	}
 
 	/**
