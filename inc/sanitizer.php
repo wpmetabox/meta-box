@@ -144,7 +144,9 @@ class RWMB_Sanitizer {
 	 * @return string|array
 	 */
 	private function sanitize_choice( $value, $field ) {
-		$options = RWMB_Choice_Field::transform_options( $field['options'] );
+		$options = in_array( $field['type'], [ 'select', 'select_advanced' ], true )
+			? RWMB_Select_Field::flatten_options( $field['options'] )
+			: RWMB_Choice_Field::transform_options( $field['options'] );
 		$options = wp_list_pluck( $options, 'value' );
 		$value   = wp_unslash( $value );
 		// phpcs:ignore WordPress.PHP.StrictInArray.MissingTrueStrict

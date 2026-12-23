@@ -4,6 +4,13 @@
 	// Cache ajax requests: https://github.com/select2/select2/issues/110#issuecomment-419247158
 	var cache = {};
 
+	function moveOptionToEnd( $select, value ) {
+		// Grouped options stay in place so the saved order matches a native select.
+		if ( !$select.children( 'optgroup' ).length ) {
+			$select.append( $select.children( '[value="' + value + '"]' ) );
+		}
+	}
+
 	/**
 	 * Reorder selected values in correct order that they were selected.
 	 * @param $select2 jQuery element of the select2.
@@ -13,11 +20,7 @@
 		if ( !selected ) {
 			return;
 		}
-		selected.forEach( function ( value ) {
-			var option = $select2.children( '[value="' + value + '"]' );
-			option.detach();
-			$select2.append( option );
-		} );
+		selected.forEach( value => moveOptionToEnd( $select2, value ) );
 		$select2.trigger( 'change' );
 	}
 
@@ -148,9 +151,8 @@
 		 * @see https://github.com/select2/select2/issues/3106#issuecomment-255492815
 		 */
 		$this.on( 'select2:select', function ( event ) {
-			var option = $this.children( '[value="' + event.params.data.id + '"]' );
-			option.detach();
-			$this.append( option ).trigger( 'change' );
+			moveOptionToEnd( $this, event.params.data.id );
+			$this.trigger( 'change' );
 		} );
 	}
 

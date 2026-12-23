@@ -45,7 +45,7 @@ abstract class RWMB_Choice_Field extends RWMB_Field {
 				'label' => (string) $label,
 				'value' => (string) $value,
 			];
-			if ( isset( $option['label'] ) && isset( $option['value'] ) ) {
+			if ( isset( $option['label'], $option['value'] ) ) {
 				$transformed[ $option['value'] ] = (object) $option;
 			}
 		}
