@@ -36,12 +36,14 @@ class SelectOptgroupTest extends WP_UnitTestCase {
 		$this->assertSame( 'King Kong', RWMB_Select_Field::format_single_value( $field, 'king_kong', [], 0 ) );
 	}
 
-	public function test_arrays_with_label_or_value_are_not_groups(): void {
-		$this->assertFalse( RWMB_Select_Field::is_option_group( [ 'label' => 'A' ] ) );
-		$this->assertFalse( RWMB_Select_Field::is_option_group( [ 'value' => 'a' ] ) );
+	public function test_null_option_keys_are_not_groups(): void {
+		$this->assertFalse( RWMB_Select_Field::is_option_group( [ 'label' => null ] ) );
+		$this->assertFalse( RWMB_Select_Field::is_option_group( [ 'value' => null ] ) );
 		$this->assertFalse( RWMB_Select_Field::is_option_group( [ 'value' => 'a', 'label' => null ] ) );
+		$this->assertFalse( RWMB_Select_Field::is_option_group( [ 'label' => 'Nhãn', 'value' => 'Giá trị' ] ) );
 		$this->assertFalse( RWMB_Select_Field::is_option_group( [ 'value' => 'a', 'label' => 'A', 'disabled' => true ] ) );
-		$this->assertTrue( RWMB_Select_Field::is_option_group( [ 'a' => 'A' ] ) );
+		$this->assertTrue( RWMB_Select_Field::is_option_group( [ 'label' => 'Nhãn', 'foo' => 'Foo' ] ) );
+		$this->assertTrue( RWMB_Select_Field::is_option_group( [ 'value' => 'Chỉ một' ] ) );
 	}
 
 	public function test_option_array_with_label_and_value_is_not_a_group(): void {
@@ -65,6 +67,28 @@ class SelectOptgroupTest extends WP_UnitTestCase {
 				'type'    => 'select',
 				'options' => [
 					'Nhóm' => [ 'label' => 'Nhãn', 'value' => 'Giá trị' ],
+				],
+			] )
+		);
+		$field = RWMB_Field::call( [
+			'id'      => 's_value_only',
+			'type'    => 'select',
+			'options' => [
+				'Nhóm' => [ 'value' => 'Chỉ một' ],
+			],
+		], 'normalize' );
+		$this->assertSame(
+			'<select  id="s_value_only" class="rwmb-select" name="s_value_only"><optgroup label="Nhóm"><option value="value" >Chỉ một</option></optgroup></select>',
+			RWMB_Field::call( $field, 'html', '' )
+		);
+		$this->assertSame( 'value', apply_filters( 'rwmb_sanitize', 'value', $field, '', 0 ) );
+		$this->assertSame(
+			'<select  id="s_label_key" class="rwmb-select" name="s_label_key"><optgroup label="Nhóm"><option value="label" >Nhãn</option><option value="foo" >Foo</option></optgroup></select>',
+			$this->html( [
+				'id'      => 's_label_key',
+				'type'    => 'select',
+				'options' => [
+					'Nhóm' => [ 'label' => 'Nhãn', 'foo' => 'Foo' ],
 				],
 			] )
 		);
