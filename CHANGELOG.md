@@ -6,6 +6,7 @@
 - Fix fields hidden by MB Conditional Logic preventing posts and terms from being saved when they have validation rules
 - Fix default values not showing in meta boxes with a taxonomy field when the post already has terms, or with a cloneable multiple taxonomy advanced field
 - Fix WPML duplicate not translating IDs of post and taxonomy advanced fields: IDs now map to the translated post/term instead of keeping the original ID (#1768)
+- Fix undo and redo in the `block_editor` field not updating its value, and fire a `change` event when its content changes (#1769)
 
 ### 5.15.7 - 2026-12-08
 
