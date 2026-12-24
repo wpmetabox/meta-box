@@ -12,7 +12,7 @@ import {
 import { serialize } from '@wordpress/blocks';
 import { Button, Flex } from '@wordpress/components';
 import { useStateWithHistory } from '@wordpress/compose';
-import { createPortal, useEffect, useReducer } from '@wordpress/element';
+import { createPortal, useEffect, useReducer, useRef } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import {
 	drawerRight,
@@ -27,10 +27,23 @@ export default function( { textarea } ) {
 	const [ isSidebarOpen, toggleSidebar ] = useReducer( state => !state, false );
 	const [ isFullscreen, toggleFullscreen ] = useReducer( state => !state, false );
 
-	const persistBlocks = blocks => {
-		setValue( { blocks } );
-		textarea.value = serialize( blocks );
-	};
+	const isMounted = useRef( false );
+
+	const persistBlocks = blocks => setValue( { blocks } );
+
+	// Undo and redo change the blocks without calling persistBlocks, so sync the textarea here.
+	useEffect( () => {
+		if ( !isMounted.current ) {
+			isMounted.current = true;
+			return;
+		}
+
+		const content = serialize( value.blocks );
+		if ( content !== textarea.value ) {
+			textarea.value = content;
+			jQuery( textarea ).trigger( 'change' );
+		}
+	}, [ value.blocks ] );
 
 	const inserterProps = {
 		size: 'compact',
