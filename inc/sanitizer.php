@@ -5,7 +5,6 @@
 class RWMB_Sanitizer {
 	public function init() {
 		add_filter( 'rwmb_sanitize', [ $this, 'sanitize' ], 10, 4 );
-		add_action( 'rwmb_field_registered', [ $this, 'protect_html_fields' ], 10, 3 );
 	}
 
 	/**
@@ -280,79 +279,5 @@ class RWMB_Sanitizer {
 
 	private function sanitize_url( string $value ): string {
 		return esc_url_raw( $value );
-	}
-
-	public function protect_html_fields( array $field, string $type, string $object_type ): void {
-		$html_types = [ 'block_editor', 'textarea', 'wysiwyg' ];
-
-		if ( 'post' !== $object_type || ! in_array( $field['type'], [ 'group', ...$html_types ], true ) ) {
-			return;
-		}
-
-		add_filter( "sanitize_post_meta_{$field['id']}", function ( $value ) use ( $field, $html_types ) {
-			$field['clone'] = $field['clone'] && ! $field['clone_as_multiple'];
-
-			return current_user_can( 'unfiltered_html' ) ? $value : $this->kses_fields( $value, $field, $html_types, wp_kses_allowed_html( 'post' ) );
-		} );
-
-		if ( ! in_array( $field['type'], [ 'block_editor', 'group' ], true ) ) {
-			return;
-		}
-
-		add_filter( "rwmb_{$field['id']}_raw_meta", function ( $value, $current_field, $object_id, $args ) use ( $field ) {
-			$storage = $current_field['storage'] ?? rwmb_get_storage( $args['object_type'] ?? 'post' );
-			$post    = $object_id && $storage === $field['storage'] ? get_post( $object_id ) : null;
-
-			if ( ! $post || user_can( (int) $post->post_author, 'unfiltered_html' ) ) {
-				return $value;
-			}
-
-			$attributes = [ 'src', 'width', 'height', 'title', 'name', 'id', 'class', 'style', 'allow', 'allowfullscreen', 'frameborder', 'loading', 'referrerpolicy', 'sandbox' ];
-			$iframe     = array_fill_keys( $attributes, true );
-
-			return $this->kses_fields( $value, $current_field, [ 'block_editor' ], wp_kses_allowed_html( 'post' ) + compact( 'iframe' ) );
-		}, 10, 4 );
-	}
-
-	private function kses_fields( $value, array $field, array $types, array $allowed_html ) {
-		$field += [
-			'type'              => '',
-			'clone'             => false,
-			'fields'            => [],
-			'sanitize_callback' => null,
-		];
-
-		if ( in_array( $field['type'], $types, true ) ) {
-			$has_callback = 'none' === $field['sanitize_callback'] || is_callable( $field['sanitize_callback'] );
-
-			return $has_callback ? $value : map_deep( $value, fn( $html ) => str_contains( (string) $html, '<' ) ? wp_kses( $html, $allowed_html ) : $html );
-		}
-
-		if ( 'group' !== $field['type'] ) {
-			return $value;
-		}
-
-		if ( ! is_array( $value ) ) {
-			return $this->kses_fields( $value, [ 'type' => 'textarea' ], $types, $allowed_html );
-		}
-
-		if ( $field['clone'] ) {
-			$field['clone'] = false;
-
-			return array_map( fn( $item ) => $this->kses_fields( $item, $field, $types, $allowed_html ), $value );
-		}
-
-		$unknown = array_diff_key( $value, array_flip( array_filter( array_column( $field['fields'], 'id' ) ) ) );
-		$value   = array_replace( $value, $this->kses_fields( $unknown, [ 'type' => 'textarea' ], $types, $allowed_html ) );
-
-		foreach ( $field['fields'] as $sub_field ) {
-			$id = $sub_field['id'] ?? '';
-
-			if ( isset( $value[ $id ] ) ) {
-				$value[ $id ] = $this->kses_fields( $value[ $id ], $sub_field, $types, $allowed_html );
-			}
-		}
-
-		return $value;
 	}
 }
