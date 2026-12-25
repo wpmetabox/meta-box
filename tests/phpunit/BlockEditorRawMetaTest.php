@@ -71,6 +71,56 @@ class BlockEditorRawMetaTest extends WP_UnitTestCase {
 		$this->assertSame( $value( self::DIRTY ), $this->read( $this->admin, $field, $value( self::DIRTY ) ) );
 	}
 
+	public function html_types(): array {
+		return [
+			'textarea' => [ 'textarea' ],
+			'wysiwyg'  => [ 'wysiwyg' ],
+		];
+	}
+
+	/**
+	 * @dataProvider html_types
+	 */
+	public function testOtherHtmlFieldsAreFilteredOnWriteOnly( string $type ): void {
+		$field = $this->register( [ 'type' => $type ] );
+		$clone = $this->register( [
+			'type'  => $type,
+			'clone' => true,
+		] );
+		$group = $this->register( [
+			'type'   => 'group',
+			'fields' => [
+				[
+					'id'   => 'h',
+					'type' => $type,
+				],
+			],
+		] );
+
+		$this->assertSame( self::CLEAN, $this->write( $this->contributor, $field['id'], self::DIRTY ) );
+		$this->assertSame( [ self::CLEAN ], $this->write( $this->contributor, $clone['id'], [ self::DIRTY ] ) );
+		$this->assertSame( [ 'h' => self::CLEAN ], $this->write( $this->contributor, $group['id'], [ 'h' => self::DIRTY ] ) );
+		$this->assertSame( self::DIRTY, $this->write( $this->admin, $field['id'], self::DIRTY ) );
+
+		$this->assertSame( self::DIRTY, $this->read( $this->contributor, $field, self::DIRTY ) );
+		$this->assertSame( [ 'h' => self::DIRTY ], $this->read( $this->contributor, $group, [ 'h' => self::DIRTY ] ) );
+	}
+
+	/**
+	 * @dataProvider html_types
+	 */
+	public function testFormSaveOfOtherHtmlFieldsIsUnchanged( string $type ): void {
+		$field   = $this->register( [ 'type' => $type ] );
+		$html    = 'a < b & "c" \ <b>d</b><img src="x" onerror="alert(1)">';
+		$post_id = self::factory()->post->create( [ 'post_author' => $this->contributor ] );
+		wp_set_current_user( $this->contributor );
+
+		$value = RWMB_Field::process_value( wp_slash( $html ), $post_id, $field );
+		RWMB_Field::call( $field, 'save', $value, '', $post_id );
+
+		$this->assertSame( wp_unslash( $value ), get_post_meta( $post_id, $field['id'], true ) );
+	}
+
 	public function testCloneGroupIsFilteredWithUnexpectedKeys(): void {
 		$field = [
 			'type'   => 'group',
@@ -105,7 +155,7 @@ class BlockEditorRawMetaTest extends WP_UnitTestCase {
 
 	public function testStoredIframeIsKeptWithoutScripts(): void {
 		$field = $this->register( [ 'type' => 'block_editor' ] );
-		$safe  = '<iframe src="https://example.com" width="560" sandbox="allow-scripts"></iframe>';
+		$safe  = '<iframe sandbox="allow-scripts" src="https://example.com" width="560"></iframe>';
 
 		$this->assertSame( $safe, $this->read( $this->contributor, $field, $safe ) );
 
