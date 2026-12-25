@@ -1,0 +1,213 @@
+<?php
+class BlockEditorRawMetaTest extends WP_UnitTestCase {
+	private const DIRTY = '<!-- wp:paragraph {"a":"b"} --><p class="k">O\'k \\ "q"</p><!-- /wp:paragraph --><img src="x" onerror="alert(1)">';
+	private const CLEAN = '<!-- wp:paragraph {"a":"b"} --><p class="k">O\'k \\ "q"</p><!-- /wp:paragraph --><img src="x">';
+
+	private $admin;
+	private $contributor;
+
+	public function set_up(): void {
+		parent::set_up();
+		$this->admin       = self::factory()->user->create( [ 'role' => 'administrator' ] );
+		$this->contributor = self::factory()->user->create( [ 'role' => 'contributor' ] );
+	}
+
+	public function shapes(): array {
+		$block = [
+			'id'   => 'b',
+			'type' => 'block_editor',
+		];
+		$text  = [
+			'id'   => 't',
+			'type' => 'text',
+		];
+		$group = [
+			'type'   => 'group',
+			'fields' => [ $block, $text ],
+		];
+		$item  = fn( $html ) => [
+			'b' => $html,
+			't' => 'a < b & "c"',
+		];
+
+		return [
+			'single'       => [ $block, fn( $html ) => $html ],
+			'clone'        => [ [ 'clone' => true ] + $block, fn( $html ) => [ $html, $html ] ],
+			'group'        => [ $group, $item ],
+			'clone group'  => [ [ 'clone' => true ] + $group, fn( $html ) => [ $item( $html ), $item( $html ) ] ],
+			'nested group' => [
+				[
+					'type'   => 'group',
+					'fields' => [
+						[
+							'id'    => 'g',
+							'clone' => true,
+						] + $group,
+					],
+				],
+				fn( $html ) => [ 'g' => [ $item( $html ) ] ],
+			],
+		];
+	}
+
+	/**
+	 * @dataProvider shapes
+	 */
+	public function testCoreWriteIsFiltered( array $field, callable $value ): void {
+		$id = $this->register( $field )['id'];
+
+		$this->assertSame( $value( self::CLEAN ), $this->write( $this->contributor, $id, $value( self::DIRTY ) ) );
+		$this->assertSame( $value( self::DIRTY ), $this->write( $this->admin, $id, $value( self::DIRTY ) ) );
+	}
+
+	/**
+	 * @dataProvider shapes
+	 */
+	public function testStoredValueIsFilteredByPostAuthor( array $field, callable $value ): void {
+		$field = $this->register( $field );
+		wp_set_current_user( $this->admin );
+
+		$this->assertSame( $value( self::CLEAN ), $this->read( $this->contributor, $field, $value( self::DIRTY ) ) );
+		$this->assertSame( $value( self::DIRTY ), $this->read( $this->admin, $field, $value( self::DIRTY ) ) );
+	}
+
+	public function testCloneGroupIsFilteredWithUnexpectedKeys(): void {
+		$field = [
+			'type'   => 'group',
+			'clone'  => true,
+			'fields' => [
+				[
+					'id'   => 'b',
+					'type' => 'block_editor',
+				],
+			],
+		];
+		$id    = $this->register( $field )['id'];
+		$value = $this->write( $this->contributor, $id, [
+			'b' => 'x',
+			0   => [ 'b' => self::DIRTY ],
+		] );
+
+		$this->assertSame( self::CLEAN, $value[0]['b'] );
+	}
+
+	public function testIncompleteGroupSettingsCauseNoWarnings(): void {
+		$value     = [ 'a' => '<b>x</b>' ];
+		$no_fields = $this->register( [ 'type' => 'group' ] )['id'];
+		$no_type   = $this->register( [
+			'type'   => 'group',
+			'fields' => [ [ 'id' => 'a' ] ],
+		] )['id'];
+
+		$this->assertSame( $value, $this->write( $this->contributor, $no_fields, $value ) );
+		$this->assertSame( $value, $this->write( $this->contributor, $no_type, $value ) );
+	}
+
+	public function testStoredIframeIsKeptWithoutScripts(): void {
+		$field = $this->register( [ 'type' => 'block_editor' ] );
+		$safe  = '<iframe src="https://example.com" width="560" sandbox="allow-scripts"></iframe>';
+
+		$this->assertSame( $safe, $this->read( $this->contributor, $field, $safe ) );
+
+		$value = $this->read( $this->contributor, $field, '<iframe src="javascript:alert(1)" srcdoc="x" onload="alert(1)"></iframe>' );
+
+		$this->assertSame( '<iframe src="alert(1)"></iframe>', $value );
+	}
+
+	public function testCustomSanitizeCallbackIsRespected(): void {
+		$id = $this->register( [
+			'type'              => 'block_editor',
+			'sanitize_callback' => 'none',
+		] )['id'];
+
+		$this->assertSame( self::DIRTY, $this->write( $this->contributor, $id, self::DIRTY ) );
+	}
+
+	public function testInvalidSanitizeCallbackIsFiltered(): void {
+		$field = $this->register( [
+			'type'              => 'block_editor',
+			'sanitize_callback' => 'not_a_function',
+		] );
+
+		$this->assertSame( self::CLEAN, $this->write( $this->contributor, $field['id'], self::DIRTY ) );
+		$this->assertSame( self::CLEAN, $this->read( $this->contributor, $field, self::DIRTY ) );
+	}
+
+	public function testCloneAsMultipleGroupIsFiltered(): void {
+		$field = $this->register( [
+			'type'              => 'group',
+			'clone'             => true,
+			'clone_as_multiple' => true,
+			'fields'            => [
+				[
+					'id'   => 'b',
+					'type' => 'block_editor',
+				],
+			],
+		] );
+
+		$this->assertSame( [ 'b' => self::CLEAN ], $this->write( $this->contributor, $field['id'], [ 'b' => self::DIRTY ] ) );
+		$this->assertSame( [ [ 'b' => self::CLEAN ] ], $this->read( $this->contributor, $field, [ 'b' => self::DIRTY ] ) );
+	}
+
+	public function testStoredValueIsFilteredWithoutFieldStorage(): void {
+		$field = $this->register( [ 'type' => 'block_editor' ] );
+		unset( $field['storage'] );
+
+		$this->assertSame( self::CLEAN, $this->read( $this->contributor, $field, self::DIRTY ) );
+	}
+
+	public function testStoredValueOfAnotherTypeWithSameIdIsNotFiltered(): void {
+		$field         = $this->register( [ 'type' => 'block_editor' ] );
+		$field['type'] = 'text';
+
+		$this->assertSame( 'a < b & c', $this->read( $this->contributor, $field, 'a < b & c' ) );
+	}
+
+	public function testSameFieldIdInAnotherStorageIsNotFiltered(): void {
+		$field            = $this->register( [ 'type' => 'block_editor' ] );
+		$field['storage'] = new class extends RWMB_Base_Storage {
+			public function get( $object_id, $meta_key, $args = false ) {
+				return '<script>1</script>';
+			}
+		};
+
+		$post_id = self::factory()->post->create( [ 'post_author' => $this->contributor ] );
+
+		$this->assertSame( '<script>1</script>', RWMB_Field::call( $field, 'raw_meta', $post_id ) );
+	}
+
+	private function register( array $field ): array {
+		$field    = [ 'id' => uniqid( 'raw_' ) ] + $field;
+		$meta_box = new RW_Meta_Box( [
+			'id'     => uniqid( 'box_' ),
+			'title'  => 'Test',
+			'fields' => [ $field ],
+		] );
+		$meta_box->register_fields();
+
+		return reset( $meta_box->meta_box['fields'] );
+	}
+
+	private function write( int $user_id, string $key, $value ) {
+		wp_set_current_user( $user_id );
+		$post_id = self::factory()->post->create( [ 'post_author' => $user_id ] );
+		add_post_meta( $post_id, $key, wp_slash( $value ) );
+
+		return get_post_meta( $post_id, $key, true );
+	}
+
+	private function read( int $author, array $field, $value ) {
+		global $wpdb;
+
+		$post_id = self::factory()->post->create( [ 'post_author' => $author ] );
+		$wpdb->insert( $wpdb->postmeta, [
+			'post_id'    => $post_id,
+			'meta_key'   => $field['id'],
+			'meta_value' => maybe_serialize( $value ),
+		] );
+		wp_cache_delete( $post_id, 'post_meta' );
+
+		return RWMB_Field::call( $field, 'raw_meta', $post_id );
+	}
+}

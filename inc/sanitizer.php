@@ -5,6 +5,7 @@
 class RWMB_Sanitizer {
 	public function init() {
 		add_filter( 'rwmb_sanitize', [ $this, 'sanitize' ], 10, 4 );
+		add_action( 'rwmb_field_registered', [ $this, 'protect_block_editor' ], 10, 3 );
 	}
 
 	/**
@@ -279,5 +280,66 @@ class RWMB_Sanitizer {
 
 	private function sanitize_url( string $value ): string {
 		return esc_url_raw( $value );
+	}
+
+	public function protect_block_editor( array $field, string $type, string $object_type ): void {
+		if ( 'post' !== $object_type || ! in_array( $field['type'], [ 'block_editor', 'group' ], true ) ) {
+			return;
+		}
+
+		add_filter( "sanitize_post_meta_{$field['id']}", function ( $value ) use ( $field ) {
+			$field['clone'] = $field['clone'] && ! $field['clone_as_multiple'];
+
+			return current_user_can( 'unfiltered_html' ) ? $value : $this->kses_block_editor( $value, $field, wp_kses_allowed_html( 'post' ) );
+		} );
+
+		add_filter( "rwmb_{$field['id']}_raw_meta", function ( $value, $current_field, $object_id, $args ) use ( $field ) {
+			$storage = $current_field['storage'] ?? rwmb_get_storage( $args['object_type'] ?? 'post' );
+			$post    = $object_id && $storage === $field['storage'] ? get_post( $object_id ) : null;
+
+			if ( ! $post || user_can( (int) $post->post_author, 'unfiltered_html' ) ) {
+				return $value;
+			}
+
+			$attributes = [ 'src', 'width', 'height', 'title', 'name', 'id', 'class', 'style', 'allow', 'allowfullscreen', 'frameborder', 'loading', 'referrerpolicy', 'sandbox' ];
+			$iframe     = array_fill_keys( $attributes, true );
+
+			return $this->kses_block_editor( $value, $current_field, wp_kses_allowed_html( 'post' ) + compact( 'iframe' ) );
+		}, 10, 4 );
+	}
+
+	private function kses_block_editor( $value, array $field, array $allowed_html ) {
+		$field += [
+			'type'              => '',
+			'clone'             => false,
+			'fields'            => [],
+			'sanitize_callback' => null,
+		];
+
+		if ( 'block_editor' === $field['type'] ) {
+			$has_callback = 'none' === $field['sanitize_callback'] || is_callable( $field['sanitize_callback'] );
+
+			return $has_callback ? $value : map_deep( $value, fn( $html ) => wp_kses( (string) $html, $allowed_html ) );
+		}
+
+		if ( 'group' !== $field['type'] || ! is_array( $value ) ) {
+			return $value;
+		}
+
+		if ( $field['clone'] ) {
+			$field['clone'] = false;
+
+			return array_map( fn( $item ) => $this->kses_block_editor( $item, $field, $allowed_html ), $value );
+		}
+
+		foreach ( $field['fields'] as $sub_field ) {
+			$id = $sub_field['id'] ?? '';
+
+			if ( isset( $value[ $id ] ) ) {
+				$value[ $id ] = $this->kses_block_editor( $value[ $id ], $sub_field, $allowed_html );
+			}
+		}
+
+		return $value;
 	}
 }
