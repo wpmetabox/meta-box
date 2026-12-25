@@ -141,6 +141,80 @@ class BlockEditorRawMetaTest extends WP_UnitTestCase {
 		$this->assertSame( self::CLEAN, $value[0]['b'] );
 	}
 
+	public function testSelectWithSameIdInAnotherPostTypeIsUnchanged(): void {
+		$id       = $this->register( [ 'type' => 'textarea' ] )['id'];
+		$meta_box = new RW_Meta_Box( [
+			'id'         => uniqid( 'box_' ),
+			'title'      => 'Test',
+			'post_types' => 'page',
+			'fields'     => [
+				[
+					'id'      => $id,
+					'type'    => 'select',
+					'options' => [ 'R&D' => 'R&D' ],
+				],
+			],
+		] );
+		$meta_box->register_fields();
+
+		$field     = reset( $meta_box->meta_box['fields'] );
+		$author_id = self::factory()->user->create( [ 'role' => 'author' ] );
+		$page_id   = self::factory()->post->create( [
+			'post_type'   => 'page',
+			'post_author' => $author_id,
+		] );
+		wp_set_current_user( $author_id );
+
+		$value = RWMB_Field::process_value( 'R&D', $page_id, $field );
+		RWMB_Field::call( $field, 'save', $value, '', $page_id );
+
+		$this->assertSame( 'R&D', get_post_meta( $page_id, $id, true ) );
+	}
+
+	public function malformed_groups(): array {
+		return [
+			'unknown key'            => [ false, fn( $html ) => [ 'zzz' => $html ] ],
+			'empty key'              => [ false, fn( $html ) => [ '' => $html ] ],
+			'unknown nested key'     => [ false, fn( $html ) => [ 'g' => [ 'zzz' => [ $html ] ] ] ],
+			'clones in single group' => [ false, fn( $html ) => [ [ 'b' => $html ] ] ],
+			'string group'           => [ false, fn( $html ) => $html ],
+			'string sub-group'       => [ false, fn( $html ) => [ 'g' => $html ] ],
+			'unknown key in clone'   => [ true, fn( $html ) => [ [ 'zzz' => $html ] ] ],
+			'string clone'           => [ true, fn( $html ) => [ $html ] ],
+			'single in clone group'  => [ true, fn( $html ) => [ 'b' => $html ] ],
+			'string clone group'     => [ true, fn( $html ) => $html ],
+		];
+	}
+
+	/**
+	 * @dataProvider malformed_groups
+	 */
+	public function testMalformedGroupIsFilteredOnWrite( bool $clone, callable $value ): void {
+		$block = [
+			'id'   => 'b',
+			'type' => 'block_editor',
+		];
+		$id    = $this->register( [
+			'type'   => 'group',
+			'clone'  => $clone,
+			'fields' => [
+				[
+					'id'   => '',
+					'type' => 'heading',
+				],
+				$block,
+				[
+					'id'     => 'g',
+					'type'   => 'group',
+					'fields' => [ $block ],
+				],
+			],
+		] )['id'];
+
+		$this->assertSame( $value( self::CLEAN ), $this->write( $this->contributor, $id, $value( self::DIRTY ) ) );
+		$this->assertSame( $value( self::DIRTY ), $this->write( $this->admin, $id, $value( self::DIRTY ) ) );
+	}
+
 	public function testIncompleteGroupSettingsCauseNoWarnings(): void {
 		$value     = [ 'a' => '<b>x</b>' ];
 		$no_fields = $this->register( [ 'type' => 'group' ] )['id'];

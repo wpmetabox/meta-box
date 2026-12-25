@@ -325,11 +325,15 @@ class RWMB_Sanitizer {
 		if ( in_array( $field['type'], $types, true ) ) {
 			$has_callback = 'none' === $field['sanitize_callback'] || is_callable( $field['sanitize_callback'] );
 
-			return $has_callback ? $value : map_deep( $value, fn( $html ) => wp_kses( (string) $html, $allowed_html ) );
+			return $has_callback ? $value : map_deep( $value, fn( $html ) => str_contains( (string) $html, '<' ) ? wp_kses( $html, $allowed_html ) : $html );
 		}
 
-		if ( 'group' !== $field['type'] || ! is_array( $value ) ) {
+		if ( 'group' !== $field['type'] ) {
 			return $value;
+		}
+
+		if ( ! is_array( $value ) ) {
+			return $this->kses_fields( $value, [ 'type' => 'textarea' ], $types, $allowed_html );
 		}
 
 		if ( $field['clone'] ) {
@@ -337,6 +341,9 @@ class RWMB_Sanitizer {
 
 			return array_map( fn( $item ) => $this->kses_fields( $item, $field, $types, $allowed_html ), $value );
 		}
+
+		$unknown = array_diff_key( $value, array_flip( array_filter( array_column( $field['fields'], 'id' ) ) ) );
+		$value   = array_replace( $value, $this->kses_fields( $unknown, [ 'type' => 'textarea' ], $types, $allowed_html ) );
 
 		foreach ( $field['fields'] as $sub_field ) {
 			$id = $sub_field['id'] ?? '';
