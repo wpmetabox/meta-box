@@ -157,6 +157,18 @@
 		} );
 	}
 
+	/**
+	 * Lazy-init WYSIWYG only when visible to avoid blocking Gutenberg load.
+	 */
+	function transformIfVisible() {
+		if ( this.closest( '[data-visible="hidden"]' ) || this.offsetParent === null ) {
+			this.dataset.rwmbPending = '1';
+			return;
+		}
+		delete this.dataset.rwmbPending;
+		transform.call( this );
+	}
+
 	$( function() {
 		var $editors = $( '.rwmb-wysiwyg' );
 		$editors.each( addRequiredAttribute );
@@ -164,18 +176,21 @@
 
 		// Force re-render editors in Gutenberg. Use setTimeOut to run after all other code. Bug occurs in WP 5.6.
 		if ( rwmb.isGutenberg ) {
-			setTimeout( () => $editors.each( transform ), 200 );
+			setTimeout( () => $editors.each( transformIfVisible ), 200 );
 		}
 	} );
 
 	rwmb.$document
 		.on( 'mb_blocks_edit', init )
 		.on( 'mb_init_editors', init )
+		.on( 'cl_show', function( e ) {
+			$( e.target ).find( '.rwmb-wysiwyg[data-rwmb-pending="1"]' ).each( transformIfVisible );
+		} )
 		.on( 'clone', '.rwmb-wysiwyg', function() {
 			/*
 			 * Transform a textarea to an editor is a heavy task.
 			 * Moving it to the end of task queue with setTimeout makes cloning faster.
 			 */
-			setTimeout( transform.bind( this ), 200 );
+			setTimeout( transformIfVisible.bind( this ), 200 );
 		} );
 } )( jQuery, wp, window, rwmb );
