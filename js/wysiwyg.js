@@ -140,6 +140,18 @@
 	}
 
 	/**
+	 * Transform only pending WYSIWYG editors when revealed.
+	 */
+	function transformPendingOnly( $scope ) {
+		if ( ! $scope || ! $scope.length ) {
+			return;
+		}
+		$scope.find( '.rwmb-wysiwyg[data-rwmb-pending="1"]' )
+			.addBack( '.rwmb-wysiwyg[data-rwmb-pending="1"]' )
+			.each( transformIfVisible );
+	}
+
+	/**
 	 * Add required attribute for validation.
 	 *
 	 * this = textarea element.
@@ -184,13 +196,10 @@
 			setTimeout( () => $editors.each( transformIfVisible ), 200 );
 		}
 	} );
-
 	rwmb.$document
 		.on( 'mb_blocks_edit mb_init_editors', e => transformPending( $( e.target ) ) )
-		.on( 'cl_show postbox-toggled', function( e ) {
-			// Wait for DOM visibility update before checking offsetParent.
-			setTimeout( () => transformPending( $( e.target ) ), 0 );
-		} )
+		.on( 'cl_show', e => setTimeout( () => transformPendingOnly( $( e.target ) ), 0 ) )
+		.on( 'postbox-toggled', ( e, $postbox ) => setTimeout( () => transformPendingOnly( $postbox ), 0 ) )
 		.on( 'clone', '.rwmb-wysiwyg', function() {
 			/*
 			 * Transform a textarea to an editor is a heavy task.
