@@ -5,6 +5,9 @@
 	 * Transform textarea into wysiwyg editor.
 	 */
 	function transform() {
+		// Clear pending flag regardless of which code path triggers transform.
+		delete this.dataset.rwmbPending;
+
 		var $this = $( this ),
 			$wrapper = $this.closest( '.wp-editor-wrap' ),
 			id = $this.attr( 'id' ),
@@ -118,8 +121,22 @@
 			.find( '.quicktags-toolbar' ).attr( 'id', 'qt_' + id + '_toolbar' ).html( '' );
 	}
 
-	function init( e ) {
-		$( e.target ).find( '.rwmb-wysiwyg' ).each( transform );
+	/**
+	 * Lazy-init WYSIWYG only when visible to avoid blocking Gutenberg load.
+	 */
+	function transformIfVisible() {
+		if ( this.offsetParent === null ) {
+			this.dataset.rwmbPending = '1';
+			return;
+		}
+		transform.call( this );
+	}
+
+	/**
+	 * Transform matching WYSIWYG editors within scope (including scope itself).
+	 */
+	function transformPending( $scope ) {
+		$scope.find( '.rwmb-wysiwyg' ).addBack( '.rwmb-wysiwyg' ).each( transformIfVisible );
 	}
 
 	/**
@@ -157,18 +174,6 @@
 		} );
 	}
 
-	/**
-	 * Lazy-init WYSIWYG only when visible to avoid blocking Gutenberg load.
-	 */
-	function transformIfVisible() {
-		if ( this.closest( '[data-visible="hidden"]' ) || this.offsetParent === null ) {
-			this.dataset.rwmbPending = '1';
-			return;
-		}
-		delete this.dataset.rwmbPending;
-		transform.call( this );
-	}
-
 	$( function() {
 		var $editors = $( '.rwmb-wysiwyg' );
 		$editors.each( addRequiredAttribute );
@@ -181,10 +186,10 @@
 	} );
 
 	rwmb.$document
-		.on( 'mb_blocks_edit', init )
-		.on( 'mb_init_editors', init )
-		.on( 'cl_show', function( e ) {
-			$( e.target ).find( '.rwmb-wysiwyg[data-rwmb-pending="1"]' ).each( transformIfVisible );
+		.on( 'mb_blocks_edit mb_init_editors', e => transformPending( $( e.target ) ) )
+		.on( 'cl_show postbox-toggled', function( e ) {
+			// Wait for DOM visibility update before checking offsetParent.
+			setTimeout( () => transformPending( $( e.target ) ), 0 );
 		} )
 		.on( 'clone', '.rwmb-wysiwyg', function() {
 			/*
