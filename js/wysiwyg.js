@@ -122,36 +122,6 @@
 	}
 
 	/**
-	 * Lazy-init WYSIWYG only when visible to avoid blocking Gutenberg load.
-	 */
-	function transformIfVisible() {
-		if ( this.offsetParent === null ) {
-			this.dataset.rwmbPending = '1';
-			return;
-		}
-		transform.call( this );
-	}
-
-	/**
-	 * Transform matching WYSIWYG editors within scope (including scope itself).
-	 */
-	function transformPending( $scope ) {
-		$scope.find( '.rwmb-wysiwyg' ).addBack( '.rwmb-wysiwyg' ).each( transformIfVisible );
-	}
-
-	/**
-	 * Transform only pending WYSIWYG editors when revealed.
-	 */
-	function transformPendingOnly( $scope ) {
-		if ( ! $scope || ! $scope.length ) {
-			return;
-		}
-		$scope.find( '.rwmb-wysiwyg[data-rwmb-pending="1"]' )
-			.addBack( '.rwmb-wysiwyg[data-rwmb-pending="1"]' )
-			.each( transformIfVisible );
-	}
-
-	/**
 	 * Add required attribute for validation.
 	 *
 	 * this = textarea element.
@@ -160,6 +130,49 @@
 		if ( this.classList.contains( 'rwmb-wysiwyg-required' ) ) {
 			this.setAttribute( 'required', true );
 		}
+	}
+
+	/**
+	 * Observe hidden editor wrappers and lazy-init them when revealed
+	 * (handles Conditional Logic, collapsed groups, inactive tabs, and closed postboxes).
+	 */
+	const pendingObserver = 'IntersectionObserver' in window ? new IntersectionObserver( function( entries ) {
+		entries.forEach( function( entry ) {
+			if ( ! entry.isIntersecting ) {
+				return;
+			}
+			const $textarea = $( entry.target ).find( '.rwmb-wysiwyg[data-rwmb-pending="1"]' );
+			if ( $textarea.length ) {
+				pendingObserver.unobserve( entry.target );
+				$textarea.each( transform );
+			}
+		} );
+	} ) : null;
+
+	/**
+	 * Lazy-init WYSIWYG only when its wrapper is visible.
+	 */
+	function transformIfVisible() {
+		const wrapper = this.closest( '.wp-editor-wrap' ) || this;
+		if ( wrapper.offsetParent === null ) {
+			this.dataset.rwmbPending = '1';
+			if ( pendingObserver ) {
+				pendingObserver.observe( wrapper );
+			}
+			return;
+		}
+		if ( pendingObserver ) {
+			pendingObserver.unobserve( wrapper );
+		}
+		transform.call( this );
+	}
+
+	/**
+	 * Transform matching WYSIWYG editors within scope (including scope itself).
+	 */
+	function transformEditors( $scope, pendingOnly ) {
+		const sel = '.rwmb-wysiwyg' + ( pendingOnly ? '[data-rwmb-pending="1"]' : '' );
+		( $scope || $( [] ) ).find( sel ).addBack( sel ).each( transformIfVisible );
 	}
 
 	/**
@@ -197,14 +210,10 @@
 		}
 	} );
 	rwmb.$document
-		.on( 'mb_blocks_edit mb_init_editors', e => transformPending( $( e.target ) ) )
-		.on( 'cl_show', e => setTimeout( () => transformPendingOnly( $( e.target ) ), 0 ) )
-		.on( 'postbox-toggled', ( e, $postbox ) => setTimeout( () => transformPendingOnly( $postbox ), 0 ) )
-		.on( 'clone', '.rwmb-wysiwyg', function() {
-			/*
-			 * Transform a textarea to an editor is a heavy task.
-			 * Moving it to the end of task queue with setTimeout makes cloning faster.
-			 */
-			setTimeout( transformIfVisible.bind( this ), 200 );
-		} );
+	.on( 'mb_blocks_edit mb_init_editors', e => transformEditors( $( e.target ) ) )
+	.on( 'cl_show', e => setTimeout( () => transformEditors( $( e.target ), true ), 0 ) )
+	.on( 'postbox-toggled', ( e, $box ) => setTimeout( () => transformEditors( $box, true ), 0 ) )
+	.on( 'clone', '.rwmb-wysiwyg', function() {
+		setTimeout( transformIfVisible.bind( this ), 200 );
+	} );
 } )( jQuery, wp, window, rwmb );
