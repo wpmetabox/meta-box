@@ -132,6 +132,23 @@
 		}
 	}
 
+	const observedWrappers = new Set();
+
+	/**
+	 * Unobserve wrappers that have been detached from the DOM.
+	 */
+	function pruneObservedWrappers() {
+		if ( ! pendingObserver ) {
+			return;
+		}
+		observedWrappers.forEach( function( wrapper ) {
+			if ( ! document.contains( wrapper ) ) {
+				pendingObserver.unobserve( wrapper );
+				observedWrappers.delete( wrapper );
+			}
+		} );
+	}
+
 	/**
 	 * Observe hidden editor wrappers and lazy-init them when revealed
 	 * (handles Conditional Logic, collapsed groups, inactive tabs, and closed postboxes).
@@ -142,8 +159,9 @@
 				return;
 			}
 			const $textarea = $( entry.target ).find( '.rwmb-wysiwyg[data-rwmb-pending="1"]' );
+			pendingObserver.unobserve( entry.target );
+			observedWrappers.delete( entry.target );
 			if ( $textarea.length ) {
-				pendingObserver.unobserve( entry.target );
 				$textarea.each( transform );
 			}
 		} );
@@ -153,26 +171,30 @@
 	 * Lazy-init WYSIWYG only when its wrapper is visible.
 	 */
 	function transformIfVisible() {
+		if ( ! pendingObserver ) {
+			transform.call( this );
+			return;
+		}
+
 		const wrapper = this.closest( '.wp-editor-wrap' ) || this;
 		if ( wrapper.offsetParent === null ) {
 			this.dataset.rwmbPending = '1';
-			if ( pendingObserver ) {
-				pendingObserver.observe( wrapper );
-			}
+			pendingObserver.observe( wrapper );
+			observedWrappers.add( wrapper );
 			return;
 		}
-		if ( pendingObserver ) {
-			pendingObserver.unobserve( wrapper );
-		}
+
+		pendingObserver.unobserve( wrapper );
+		observedWrappers.delete( wrapper );
 		transform.call( this );
 	}
 
 	/**
 	 * Transform matching WYSIWYG editors within scope (including scope itself).
 	 */
-	function transformEditors( $scope, pendingOnly ) {
-		const sel = '.rwmb-wysiwyg' + ( pendingOnly ? '[data-rwmb-pending="1"]' : '' );
-		( $scope || $( [] ) ).find( sel ).addBack( sel ).each( transformIfVisible );
+	function transformEditors( $scope ) {
+		pruneObservedWrappers();
+		( $scope || $( [] ) ).find( '.rwmb-wysiwyg' ).addBack( '.rwmb-wysiwyg' ).each( transformIfVisible );
 	}
 
 	/**
@@ -209,11 +231,10 @@
 			setTimeout( () => $editors.each( transformIfVisible ), 200 );
 		}
 	} );
+
 	rwmb.$document
-	.on( 'mb_blocks_edit mb_init_editors', e => transformEditors( $( e.target ) ) )
-	.on( 'cl_show', e => setTimeout( () => transformEditors( $( e.target ), true ), 0 ) )
-	.on( 'postbox-toggled', ( e, $box ) => setTimeout( () => transformEditors( $box, true ), 0 ) )
-	.on( 'clone', '.rwmb-wysiwyg', function() {
-		setTimeout( transformIfVisible.bind( this ), 200 );
-	} );
+		.on( 'mb_blocks_edit mb_init_editors', e => transformEditors( $( e.target ) ) )
+		.on( 'clone', '.rwmb-wysiwyg', function() {
+			setTimeout( transformIfVisible.bind( this ), 200 );
+		} );
 } )( jQuery, wp, window, rwmb );
