@@ -94,6 +94,9 @@ class RWMB_Loader {
 		$sanitizer = new RWMB_Sanitizer();
 		$sanitizer->init();
 
+		$raw_meta_filter = new \MetaBox\RawMetaFilter();
+		$raw_meta_filter->init();
+
 		$media_modal = new RWMB_Media_Modal();
 		$media_modal->init();
 
