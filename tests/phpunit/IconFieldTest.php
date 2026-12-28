@@ -463,6 +463,35 @@ class IconFieldTest extends WP_UnitTestCase {
 		}
 	}
 
+	/**
+	 * Themes often print icons in a class attribute, so quotes must not close it.
+	 */
+	public function testSanitizeEncodesQuotesInUndeclaredValues(): void {
+		$post_id = $this->save_form(
+			[
+				[ 'id' => 'ic_double', 'type' => 'icon' ],
+				[ 'id' => 'ic_single_quote', 'type' => 'icon' ],
+				[ 'id' => 'ic_clone', 'type' => 'icon', 'clone' => true ],
+			],
+			[
+				'ic_double'       => 'fa-solid" onmouseover="alert(1)',
+				'ic_single_quote' => "fa-solid' onmouseover='alert(1)",
+				'ic_clone'        => [ 'fa-solid fa-star', 'x" onclick="alert(1)' ],
+			]
+		);
+
+		$this->assertSame( 'fa-solid&quot; onmouseover=&quot;alert(1)', get_post_meta( $post_id, 'ic_double', true ) );
+		$this->assertSame( 'fa-solid&#039; onmouseover=&#039;alert(1)', get_post_meta( $post_id, 'ic_single_quote', true ) );
+		$this->assertSame( [ 'fa-solid fa-star', 'x&quot; onclick=&quot;alert(1)' ], get_post_meta( $post_id, 'ic_clone', true ) );
+	}
+
+	public function testSanitizeDoesNotLeaveBackslashesBeforeEncodedQuotes(): void {
+		$field = $this->field();
+		$value = ( new RWMB_Sanitizer )->sanitize( wp_slash( 'a"b\'c' ), $field );
+
+		$this->assertSame( 'a&quot;b&#039;c', $value );
+	}
+
 	public function testSanitizeDoesNotMatchNumericStringLoosely(): void {
 		$sanitizer = new RWMB_Sanitizer;
 		$dir       = get_temp_dir() . 'rwmb-icons-num-' . wp_generate_password( 6, false );

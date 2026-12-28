@@ -239,7 +239,12 @@ class RWMB_Sanitizer {
 		return map_deep( $value, function ( $item ) use ( $icons ) {
 			$key = str_replace( "\r\n", "\n", wp_unslash( (string) $item ) );
 
-			return isset( $icons[ $key ] ) ? wp_slash( (string) $icons[ $key ] ) : sanitize_text_field( $item );
+			if ( isset( $icons[ $key ] ) ) {
+				return wp_slash( (string) $icons[ $key ] );
+			}
+
+			// Themes often print icons in a class attribute, so encode quotes to prevent them from closing it.
+			return wp_slash( str_replace( [ '"', "'" ], [ '&quot;', '&#039;' ], sanitize_text_field( $key ) ) );
 		} );
 	}
 
