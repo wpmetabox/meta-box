@@ -5,8 +5,9 @@
 	 * Transform textarea into wysiwyg editor.
 	 */
 	function transform() {
-		// Clear pending flag regardless of which code path triggers transform.
-		delete this.dataset.rwmbPending;
+		if ( this.closest( '.rwmb-clone-template' ) ) {
+			return;
+		}
 
 		var $this = $( this ),
 			$wrapper = $this.closest( '.wp-editor-wrap' ),
@@ -54,7 +55,7 @@
 		if ( window.quicktags ) {
 			settings.quicktags.id = id;
 			quicktags( $.extend( settings.quicktags, customSettings.quicktags ) );
-			QTags._buttonsInit();
+			QTags._buttonsInit( id );
 		}
 	}
 
@@ -121,6 +122,10 @@
 			.find( '.quicktags-toolbar' ).attr( 'id', 'qt_' + id + '_toolbar' ).html( '' );
 	}
 
+	function init( e ) {
+		$( e.target ).find( '.rwmb-wysiwyg' ).each( transform );
+	}
+
 	/**
 	 * Add required attribute for validation.
 	 *
@@ -130,84 +135,6 @@
 		if ( this.classList.contains( 'rwmb-wysiwyg-required' ) ) {
 			this.setAttribute( 'required', true );
 		}
-	}
-
-	const observedWrappers = new Set();
-
-	/**
-	 * Unobserve wrappers that have been detached from the DOM.
-	 */
-	function pruneObservedWrappers() {
-		if ( ! pendingObserver ) {
-			return;
-		}
-		observedWrappers.forEach( function( wrapper ) {
-			if ( ! document.contains( wrapper ) ) {
-				pendingObserver.unobserve( wrapper );
-				observedWrappers.delete( wrapper );
-			}
-		} );
-	}
-
-	/**
-	 * Observe hidden editor wrappers and lazy-init them when revealed.
-	 */
-	const pendingObserver = 'IntersectionObserver' in window ? new IntersectionObserver( function( entries ) {
-		entries.forEach( function( entry ) {
-			if ( ! entry.isIntersecting ) {
-				return;
-			}
-			pendingObserver.unobserve( entry.target );
-			observedWrappers.delete( entry.target );
-			$( entry.target ).find( '.rwmb-wysiwyg[data-rwmb-pending="1"]' ).each( transform );
-		} );
-	} ) : null;
-
-	/**
-	 * Lazy-init WYSIWYG only when its wrapper is visible.
-	 */
-	function transformIfVisible() {
-		// Never init or observe clone templates.
-		if ( this.closest( '.rwmb-clone-template' ) ) {
-			return;
-		}
-
-		// Skip editors that are already initialized (avoids re-init on document-level mb_init_editors).
-		if ( window.tinymce && this.id && tinymce.get( this.id ) ) {
-			delete this.dataset.rwmbPending;
-			return;
-		}
-
-		if ( ! pendingObserver ) {
-			transform.call( this );
-			return;
-		}
-
-		const wrapper = this.closest( '.wp-editor-wrap' ) || this;
-		if ( wrapper.offsetParent === null ) {
-			this.dataset.rwmbPending = '1';
-			pendingObserver.observe( wrapper );
-			observedWrappers.add( wrapper );
-			return;
-		}
-
-		pendingObserver.unobserve( wrapper );
-		observedWrappers.delete( wrapper );
-		transform.call( this );
-	}
-
-	/**
-	 * Process WYSIWYG editors within scope; force re-render for scoped events (e.g. sort, block edit).
-	 */
-	function eachEditor( $scope, force ) {
-		pruneObservedWrappers();
-		const sel = '.rwmb-wysiwyg';
-		( $scope || $( [] ) ).find( sel ).addBack( sel ).each( function() {
-			if ( this.closest( '.rwmb-clone-template' ) ) {
-				return;
-			}
-			force ? transform.call( this ) : transformIfVisible.call( this );
-		} );
 	}
 
 	/**
@@ -239,22 +166,20 @@
 		$editors.each( addRequiredAttribute );
 		$editors.each( setupEvents );
 
-		// Force re-render visible editors in Gutenberg (WP 5.6 workaround), lazy-init hidden ones.
+		// Force re-render editors in Gutenberg. Use setTimeOut to run after all other code. Bug occurs in WP 5.6.
 		if ( rwmb.isGutenberg ) {
-			setTimeout( () => $editors.each( function() {
-				const wrapper = this.closest( '.wp-editor-wrap' ) || this;
-				if ( this.closest( '.rwmb-clone-template' ) ) {
-					return;
-				}
-				wrapper.offsetParent === null ? transformIfVisible.call( this ) : transform.call( this );
-			} ), 200 );
+			setTimeout( () => $editors.each( transform ), 200 );
 		}
 	} );
 
 	rwmb.$document
-		.on( 'mb_blocks_edit mb_init_editors', e => eachEditor( $( e.target ), e.target !== document ) )
-		.on( 'remove', () => setTimeout( pruneObservedWrappers, 0 ) )
+		.on( 'mb_blocks_edit', init )
+		.on( 'mb_init_editors', init )
 		.on( 'clone', '.rwmb-wysiwyg', function() {
-			setTimeout( transformIfVisible.bind( this ), 200 );
+			/*
+			 * Transform a textarea to an editor is a heavy task.
+			 * Moving it to the end of task queue with setTimeout makes cloning faster.
+			 */
+			setTimeout( transform.bind( this ), 200 );
 		} );
 } )( jQuery, wp, window, rwmb );
