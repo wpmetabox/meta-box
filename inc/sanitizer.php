@@ -55,6 +55,7 @@ class RWMB_Sanitizer {
 			'file_input'        => [ $this, 'sanitize_url' ],
 			'file_upload'       => [ $this, 'sanitize_object' ],
 			'hidden'            => 'sanitize_text_field',
+			'icon'              => [ $this, 'sanitize_icon' ],
 			'image'             => [ $this, 'sanitize_file' ],
 			'image_advanced'    => [ $this, 'sanitize_object' ],
 			'image_select'      => [ $this, 'sanitize_choice' ],
@@ -220,6 +221,26 @@ class RWMB_Sanitizer {
 	 */
 	private function sanitize_text( $value ) {
 		return is_array( $value ) ? array_map( __METHOD__, $value ) : sanitize_text_field( $value );
+	}
+
+	/**
+	 * Keep values from the icon list unchanged: they can be SVG code or file names that sanitize_text_field() breaks.
+	 *
+	 * @param  string|array $value The submitted value, still slashed.
+	 * @param  array        $field The field settings.
+	 * @return string|array
+	 */
+	private function sanitize_icon( $value, array $field ) {
+		$values = array_column( RWMB_Icon_Field::get_icons( $field ), 'value' );
+
+		// Browsers submit line breaks as "\r\n", so ignore the line break type when matching multi-line SVG code.
+		$icons = array_combine( str_replace( "\r\n", "\n", $values ), $values );
+
+		return map_deep( $value, function ( $item ) use ( $icons ) {
+			$key = str_replace( "\r\n", "\n", wp_unslash( (string) $item ) );
+
+			return isset( $icons[ $key ] ) ? wp_slash( (string) $icons[ $key ] ) : sanitize_text_field( $item );
+		} );
 	}
 
 	/**

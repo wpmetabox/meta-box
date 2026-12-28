@@ -89,7 +89,7 @@ class RWMB_Icon_Field extends RWMB_Select_Advanced_Field {
 		}
 	}
 
-	private static function get_icons( array $field ): array {
+	public static function get_icons( array $field ): array {
 		// Get from cache to prevent reading large files.
 		$params = [
 			'icon_file' => $field['icon_file'],

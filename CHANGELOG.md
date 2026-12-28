@@ -1,5 +1,6 @@
 ### Unreleased
 
+- Security: sanitize the `icon` field value before saving to prevent stored XSS.
 - Security: prevent stored XSS in the block editor, WYSIWYG and textarea fields. Imports that run without a user (cron, or WP-CLI without `--user`) now lose iframes in WYSIWYG and textarea fields.
 - Add optgroup support for `select` and `select_advanced` fields. Nested `options` arrays render as `<optgroup>` labels. An array with both `label` and `value` keys stays a single option.
 - Multiple `select` and `select_advanced` fields with optgroups save values in option order.
