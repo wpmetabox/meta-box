@@ -631,7 +631,7 @@ abstract class RWMB_Field {
 		$json = (string) wp_json_encode( $args, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
 
 		// Use JSON escapes because WordPress decodes HTML entities such as "&#91;". Only change strings, to keep JSON arrays.
-		return preg_replace_callback( '/"[^"]*"/', function ( array $matches ): string {
+		return (string) preg_replace_callback( '/"[^"]*"/', function ( array $matches ): string {
 			return str_replace( [ '[', ']' ], [ '\\u005B', '\\u005D' ], $matches[0] );
 		}, $json );
 	}
