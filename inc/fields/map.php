@@ -167,8 +167,6 @@ class RWMB_Map_Field extends RWMB_Field {
 			'api_key'      => 'AIzaSyC1mUh87SGFyf133tpZQJa-s96p0tgnraQ',
 		] );
 
-		$args = self::render_shortcode_args( $args );
-
 		$google_maps_url = add_query_arg( 'key', $args['api_key'], 'https://maps.google.com/maps/api/js' );
 
 		/*
