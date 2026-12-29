@@ -22,6 +22,11 @@ add_filter( 'rwmb_meta_boxes', function ( $meta_boxes ) {
 				'name' => 'Text',
 				'type' => 'text',
 			],
+			[
+				'id'   => 'e2e_block_editor_wysiwyg',
+				'name' => 'WYSIWYG',
+				'type' => 'wysiwyg',
+			],
 		],
 	];
 	$meta_boxes[] = [
