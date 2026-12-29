@@ -597,4 +597,40 @@ abstract class RWMB_Field {
 
 		return Arr::to_depth( $field['std'], $depth );
 	}
+
+	/**
+	 * Evaluate nested shortcodes in field render arguments before sanitizing and JSON encoding.
+	 * Non-HTML attributes have HTML entities decoded so plain text and URLs match raw values.
+	 *
+	 * @param array $args      Render arguments.
+	 * @param array $html_keys Argument keys whose values are rendered as HTML.
+	 */
+	protected static function render_shortcode_args( array $args, array $html_keys = [] ): array {
+		if ( 'true' !== ( $args['render_shortcodes'] ?? '' ) ) {
+			return $args;
+		}
+
+		foreach ( $args as $key => $value ) {
+			if ( ! is_string( $value ) ) {
+				continue;
+			}
+
+			$rendered = do_shortcode( $value );
+
+			if ( $rendered !== $value && ! in_array( $key, $html_keys, true ) ) {
+				$rendered = html_entity_decode( $rendered, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+			}
+
+			$args[ $key ] = $rendered;
+		}
+
+		return $args;
+	}
+
+	/**
+	 * Encode square brackets so later do_shortcode() passes cannot inject into HTML attributes.
+	 */
+	protected static function escape_shortcode_brackets( string $html ): string {
+		return str_replace( [ '[', ']' ], [ '&#91;', '&#93;' ], $html );
+	}
 }

@@ -144,6 +144,8 @@ class RWMB_OSM_Field extends RWMB_Field {
 			'zoom'         => $zoom,
 		] );
 
+		$args = self::render_shortcode_args( $args, [ 'info_window' ] );
+
 		self::enqueue_map_assets();
 		wp_enqueue_script( 'rwmb-osm-frontend', RWMB_JS_URL . 'osm-frontend.js', [ 'jquery', 'leaflet' ], RWMB_VER, true );
 		wp_enqueue_style( 'rwmb-osm-frontend', RWMB_CSS_URL . 'osm-frontend.css', [], RWMB_VER );
@@ -167,7 +169,8 @@ class RWMB_OSM_Field extends RWMB_Field {
 			esc_attr( $args['width'] ),
 			esc_attr( $args['height'] )
 		);
-		return $output;
+
+		return self::escape_shortcode_brackets( $output );
 	}
 
 	private static function enqueue_map_assets() {
