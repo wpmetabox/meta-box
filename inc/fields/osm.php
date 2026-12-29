@@ -144,7 +144,7 @@ class RWMB_OSM_Field extends RWMB_Field {
 			'zoom'         => $zoom,
 		] );
 
-		$args = self::render_shortcode_args( $args, [ 'info_window' ] );
+		$args = self::render_shortcode_args( $args );
 
 		self::enqueue_map_assets();
 		wp_enqueue_script( 'rwmb-osm-frontend', RWMB_JS_URL . 'osm-frontend.js', [ 'jquery', 'leaflet' ], RWMB_VER, true );
@@ -165,12 +165,11 @@ class RWMB_OSM_Field extends RWMB_Field {
 
 		$output = sprintf(
 			'<div class="rwmb-osm-canvas" data-osm_options="%s" style="width:%s;height:%s"></div>',
-			esc_attr( wp_json_encode( $args, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) ),
+			esc_attr( self::encode_map_args( $args ) ),
 			esc_attr( $args['width'] ),
 			esc_attr( $args['height'] )
 		);
-
-		return self::escape_shortcode_brackets( $output );
+		return $output;
 	}
 
 	private static function enqueue_map_assets() {

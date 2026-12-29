@@ -167,7 +167,7 @@ class RWMB_Map_Field extends RWMB_Field {
 			'api_key'      => 'AIzaSyC1mUh87SGFyf133tpZQJa-s96p0tgnraQ',
 		] );
 
-		$args = self::render_shortcode_args( $args, [ 'info_window' ] );
+		$args = self::render_shortcode_args( $args );
 
 		$google_maps_url = add_query_arg( 'key', $args['api_key'], 'https://maps.google.com/maps/api/js' );
 
@@ -201,11 +201,10 @@ class RWMB_Map_Field extends RWMB_Field {
 
 		$output = sprintf(
 			'<div class="rwmb-map-canvas" data-map_options="%s" style="width:%s;height:%s"></div>',
-			esc_attr( wp_json_encode( $args, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) ),
+			esc_attr( self::encode_map_args( $args ) ),
 			esc_attr( $args['width'] ),
 			esc_attr( $args['height'] )
 		);
-
-		return self::escape_shortcode_brackets( $output );
+		return $output;
 	}
 }

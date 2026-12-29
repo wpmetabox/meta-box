@@ -599,13 +599,9 @@ abstract class RWMB_Field {
 	}
 
 	/**
-	 * Evaluate nested shortcodes in field render arguments before sanitizing and JSON encoding.
-	 * Non-HTML attributes have HTML entities decoded so plain text and URLs match raw values.
-	 *
-	 * @param array $args      Render arguments.
-	 * @param array $html_keys Argument keys whose values are rendered as HTML.
+	 * Run nested shortcodes in map arguments before sanitizing and JSON encoding.
 	 */
-	protected static function render_shortcode_args( array $args, array $html_keys = [] ): array {
+	protected static function render_shortcode_args( array $args ): array {
 		if ( 'true' !== ( $args['render_shortcodes'] ?? '' ) ) {
 			return $args;
 		}
@@ -617,7 +613,8 @@ abstract class RWMB_Field {
 
 			$rendered = do_shortcode( $value );
 
-			if ( $rendered !== $value && ! in_array( $key, $html_keys, true ) ) {
+			// Shortcodes return HTML, but only the info window is shown as HTML. The others are plain text or URLs.
+			if ( $rendered !== $value && 'info_window' !== $key ) {
 				$rendered = html_entity_decode( $rendered, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 			}
 
@@ -628,9 +625,14 @@ abstract class RWMB_Field {
 	}
 
 	/**
-	 * Encode square brackets so later do_shortcode() passes cannot inject into HTML attributes.
+	 * Encode map arguments as JSON that later do_shortcode() calls can't change.
 	 */
-	protected static function escape_shortcode_brackets( string $html ): string {
-		return str_replace( [ '[', ']' ], [ '&#91;', '&#93;' ], $html );
+	protected static function encode_map_args( array $args ): string {
+		$json = (string) wp_json_encode( $args, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
+
+		// Use JSON escapes because WordPress decodes HTML entities such as "&#91;". Only change strings, to keep JSON arrays.
+		return preg_replace_callback( '/"[^"]*"/', function ( array $matches ): string {
+			return str_replace( [ '[', ']' ], [ '\\u005B', '\\u005D' ], $matches[0] );
+		}, $json );
 	}
 }

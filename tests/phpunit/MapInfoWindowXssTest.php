@@ -434,6 +434,54 @@ class MapInfoWindowXssTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Themes and plugins can run do_shortcode() and wp_kses_post() again on the rendered content.
+	 *
+	 * @dataProvider unrenderedShortcodeProvider
+	 */
+	public function testLaterShortcodePassesDoNotRunNestedShortcodes( string $field_id, string $attr, string $atts, bool $secure ): void {
+		$post_id = $this->create_nested_shortcode_fixture();
+		update_post_meta( $post_id, 'place_name', '&lt;img src=x onerror=alert(1)&gt;' );
+		update_post_meta( $post_id, 'place_ref', '[rwmb_meta id=place_name]' );
+
+		if ( ! $secure ) {
+			add_filter( 'rwmb_meta_shortcode_secure', '__return_false' );
+		}
+
+		try {
+			$html = do_shortcode( sprintf( '[rwmb_meta id="%s" %s]', $field_id, $atts ) );
+
+			for ( $pass = 1; $pass <= 3; $pass++ ) {
+				$options = $this->parse_map_options( $html, $attr );
+				$this->assertSame( '[rwmb_meta id=place_name]', $options['info_window'], "Pass {$pass}" );
+				$this->assertNoDangerousDomExecution( $options['info_window'] );
+
+				$html = do_shortcode( wp_kses_post( do_shortcode( $html ) ) );
+			}
+		} finally {
+			remove_filter( 'rwmb_meta_shortcode_secure', '__return_false' );
+			wp_reset_postdata();
+			wp_delete_post( $post_id, true );
+		}
+	}
+
+	public function unrenderedShortcodeProvider(): array {
+		$atts  = [
+			'inner shortcode off' => 'info_window="\x5brwmb_meta id=place_ref render_shortcodes=false\x5d"',
+			'map shortcode off'   => 'render_shortcodes="false" info_window="\x5brwmb_meta id=place_name\x5d"',
+		];
+		$cases = [];
+
+		foreach ( $this->mapFieldProvider() as $type => [ $field_id, $attr ] ) {
+			foreach ( $atts as $name => $value ) {
+				$cases[ "$type, $name" ]             = [ $field_id, $attr, $value, true ];
+				$cases[ "$type, $name, not secure" ] = [ $field_id, $attr, $value, false ];
+			}
+		}
+
+		return $cases;
+	}
+
+	/**
 	 * Requirement 4: JSON remains valid when nested shortcode returns HTML with double quotes.
 	 *
 	 * @dataProvider mapFieldProvider
@@ -575,14 +623,14 @@ class MapInfoWindowXssTest extends WP_UnitTestCase {
 				'info_window' => '[poc_year]',
 				'js_options'  => [
 					'scrollWheelZoom' => false,
-					'customList'      => [ 1, 2 ],
+					'customList'      => [ 1, 'a[b]' ],
 				],
 			];
 
 			$opts_render = $this->parse_map_options( $field_class::render_map( '10,20,5', $args ), $attr );
 			$this->assertSame( '[poc_year]', $opts_render['info_window'] );
 			$this->assertFalse( $opts_render['js_options']['scrollWheelZoom'] );
-			$this->assertSame( [ 1, 2 ], $opts_render['js_options']['customList'] );
+			$this->assertSame( [ 1, 'a[b]' ], $opts_render['js_options']['customList'] );
 
 			$opts_meta = $this->parse_map_options( rwmb_meta( $field_id, $args, $post_id ), $attr );
 			$this->assertSame( '[poc_year]', $opts_meta['info_window'] );
