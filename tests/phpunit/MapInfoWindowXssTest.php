@@ -298,4 +298,192 @@ class MapInfoWindowXssTest extends WP_UnitTestCase {
 
 		wp_delete_post( $post_id, true );
 	}
+
+	/**
+	 * Create a test post with registered osm, map, and text fields,
+	 * and set it as the global post for `[rwmb_meta]` without explicit object_id.
+	 */
+	private function create_nested_shortcode_fixture(): int {
+		$post_id = wp_insert_post( [
+			'post_title'   => 'Nested Shortcode Map Test',
+			'post_status'  => 'publish',
+			'post_type'    => 'post',
+			'post_content' => '',
+		] );
+
+		$this->assertIsInt( $post_id );
+		$this->assertGreaterThan( 0, $post_id );
+
+		$registry = rwmb_get_registry( 'field' );
+		$fields   = [
+			'place_osm'   => 'osm',
+			'place_map'   => 'map',
+			'place_name'  => 'text',
+			'place_break' => 'text',
+		];
+
+		foreach ( $fields as $id => $type ) {
+			$registry->add( RWMB_Field::call( 'normalize', [
+				'id'   => $id,
+				'type' => $type,
+			] ), 'post', 'post' );
+		}
+
+		update_post_meta( $post_id, 'place_osm', '10,20,5' );
+		update_post_meta( $post_id, 'place_map', '10,20,5' );
+		update_post_meta( $post_id, 'place_break', '&quot;,&quot;info_window&quot;:&quot;&lt;img src=x onerror=alert(1)&gt;' );
+
+		$GLOBALS['post'] = get_post( $post_id );
+		setup_postdata( $GLOBALS['post'] );
+
+		return $post_id;
+	}
+
+	public function mapFieldProvider(): array {
+		return [
+			'osm' => [ 'place_osm', 'data-osm_options', RWMB_OSM_Field::class ],
+			'map' => [ 'place_map', 'data-map_options', RWMB_Map_Field::class ],
+		];
+	}
+
+	/**
+	 * Nested shortcodes in map attributes stay as text, also when themes and plugins
+	 * run do_shortcode() and wp_kses_post() again on the rendered content.
+	 *
+	 * @dataProvider nestedShortcodeProvider
+	 */
+	public function testNestedShortcodesInAttributesDoNotRun( string $field_id, string $attr, string $name, string $extra, bool $secure ): void {
+		$post_id = $this->create_nested_shortcode_fixture();
+
+		if ( ! $secure ) {
+			add_filter( 'rwmb_meta_shortcode_secure', '__return_false' );
+		}
+
+		try {
+			$html = do_shortcode( sprintf( '[rwmb_meta id="%s" %s="\x5brwmb_meta id=place_break\x5d" %s]', $field_id, $name, $extra ) );
+
+			for ( $pass = 1; $pass <= 3; $pass++ ) {
+				$options = $this->parse_map_options( $html, $attr );
+				$this->assertSame( '[rwmb_meta id=place_break]', $options[ $name ], "Pass {$pass}" );
+				$this->assertSame( 'info_window' === $name ? $options[ $name ] : '', $options['info_window'], "Pass {$pass}" );
+
+				$html = do_shortcode( wp_kses_post( do_shortcode( $html ) ) );
+			}
+		} finally {
+			remove_filter( 'rwmb_meta_shortcode_secure', '__return_false' );
+			wp_reset_postdata();
+			wp_delete_post( $post_id, true );
+		}
+	}
+
+	public function nestedShortcodeProvider(): array {
+		$cases = [];
+
+		foreach ( $this->mapFieldProvider() as $type => [ $field_id, $attr ] ) {
+			foreach ( [ 'info_window', 'marker_title', 'marker_icon', 'foo' ] as $name ) {
+				$cases[ "$type, $name" ]             = [ $field_id, $attr, $name, '', true ];
+				$cases[ "$type, $name, not secure" ] = [ $field_id, $attr, $name, '', false ];
+				$cases[ "$type, $name, render off" ] = [ $field_id, $attr, $name, 'render_shortcodes="false"', true ];
+			}
+		}
+
+		return $cases;
+	}
+
+	/**
+	 * A contributor can save a shortcode in the map value itself.
+	 *
+	 * @dataProvider mapFieldProvider
+	 */
+	public function testShortcodeInStoredMapValueDoesNotRun( string $field_id, string $attr ): void {
+		$post_id = $this->create_nested_shortcode_fixture();
+		update_post_meta( $post_id, $field_id, '10,20,[rwmb_meta id=place_break]' );
+
+		try {
+			$options = $this->parse_map_options( do_shortcode( sprintf( '[rwmb_meta id="%s"]', $field_id ) ), $attr );
+			$this->assertSame( '', $options['info_window'] );
+			$this->assertSame( '[rwmb_meta id=place_break]', $options['zoom'] );
+		} finally {
+			wp_reset_postdata();
+			wp_delete_post( $post_id, true );
+		}
+	}
+
+	/**
+	 * @dataProvider mapFieldProvider
+	 */
+	public function testLiteralShortcodeAttributesArePreserved( string $field_id, string $attr ): void {
+		$post_id = $this->create_nested_shortcode_fixture();
+
+		try {
+			$options = $this->parse_map_options(
+				do_shortcode( sprintf( '[rwmb_meta id="%s" info_window="<b>Room</b> \x5b12\x5d" marker_title="R&amp;D"]', $field_id ) ),
+				$attr
+			);
+			$this->assertSame( '<b>Room</b> [12]', $options['info_window'] );
+			$this->assertSame( 'R&amp;D', $options['marker_title'] );
+		} finally {
+			wp_reset_postdata();
+			wp_delete_post( $post_id, true );
+		}
+	}
+
+	/**
+	 * Preserved behaviors for text fields with shortcodes and render_shortcodes flag.
+	 */
+	public function testTextFieldShortcodeRenderingPreserved(): void {
+		$post_id = $this->create_nested_shortcode_fixture();
+		add_shortcode( 'poc_year', function (): string {
+			return '2026';
+		} );
+
+		try {
+			update_post_meta( $post_id, 'place_name', 'Year: [poc_year]' );
+
+			$this->assertSame( 'Year: 2026', do_shortcode( '[rwmb_meta id="place_name"]' ) );
+			$this->assertSame( 'Year: [poc_year]', do_shortcode( '[rwmb_meta id="place_name" render_shortcodes="false"]' ) );
+		} finally {
+			remove_shortcode( 'poc_year' );
+			wp_reset_postdata();
+			wp_delete_post( $post_id, true );
+		}
+	}
+
+	/**
+	 * Direct PHP API calls must not execute shortcodes in info_window,
+	 * and array js_options must be preserved.
+	 *
+	 * @dataProvider mapFieldProvider
+	 */
+	public function testDirectPhpCallsDoNotExecuteShortcodesAndPreserveJsOptionsArray( string $field_id, string $attr, string $field_class ): void {
+		$post_id = $this->create_nested_shortcode_fixture();
+		add_shortcode( 'poc_year', function (): string {
+			return '2026';
+		} );
+
+		try {
+			$args = [
+				'info_window' => '[poc_year]',
+				'js_options'  => [
+					'scrollWheelZoom' => false,
+					'customList'      => [ 1, 'a[b]' ],
+				],
+			];
+
+			$opts_render = $this->parse_map_options( $field_class::render_map( '10,20,5', $args ), $attr );
+			$this->assertSame( '[poc_year]', $opts_render['info_window'] );
+			$this->assertFalse( $opts_render['js_options']['scrollWheelZoom'] );
+			$this->assertSame( [ 1, 'a[b]' ], $opts_render['js_options']['customList'] );
+
+			$opts_meta = $this->parse_map_options( rwmb_meta( $field_id, $args, $post_id ), $attr );
+			$this->assertSame( '[poc_year]', $opts_meta['info_window'] );
+
+			$opts_the_value = $this->parse_map_options( rwmb_the_value( $field_id, $args, $post_id, false ), $attr );
+			$this->assertSame( '[poc_year]', $opts_the_value['info_window'] );
+		} finally {
+			remove_shortcode( 'poc_year' );
+			wp_reset_postdata();
+			wp_delete_post( $post_id, true );
+		}
+	}
 }

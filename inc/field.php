@@ -597,4 +597,14 @@ abstract class RWMB_Field {
 
 		return Arr::to_depth( $field['std'], $depth );
 	}
+
+	/**
+	 * Encode map arguments as JSON that later do_shortcode() calls can't change.
+	 */
+	protected static function encode_map_args( array $args ): string {
+		$json = (string) wp_json_encode( $args, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
+
+		// Use JSON escapes because WordPress decodes HTML entities such as "&#91;". Only change strings, to keep JSON arrays.
+		return (string) preg_replace_callback( '/"[^"]*"/', fn( array $matches ): string => str_replace( '[', '\\u005B', $matches[0] ), $json );
+	}
 }
