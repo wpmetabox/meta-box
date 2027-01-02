@@ -145,6 +145,16 @@ class BlockEditorWysiwygTest extends WP_UnitTestCase {
 		$this->assertArrayNotHasKey( 'no_tinymce_wysiwyg', $this->captured_mce_init );
 	}
 
+	public function test_block_editor_keeps_falsy_tinymce_disabled(): void {
+		set_current_screen( 'post' );
+		get_current_screen()->is_block_editor( true );
+
+		foreach ( [ 'zero' => 0, 'empty_string' => '', 'null_value' => null ] as $id => $value ) {
+			$this->render_wysiwyg( [ 'id' => $id, 'field_name' => $id, 'options' => [ 'tinymce' => $value ] ] );
+			$this->assertArrayNotHasKey( $id, $this->captured_mce_init, "TinyMCE must stay disabled for {$id}." );
+		}
+	}
+
 	public function test_block_editor_renders_textarea_and_preserves_saved_content(): void {
 		set_current_screen( 'post' );
 		get_current_screen()->is_block_editor( true );
