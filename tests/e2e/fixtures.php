@@ -27,6 +27,13 @@ add_filter( 'rwmb_meta_boxes', function ( $meta_boxes ) {
 				'name' => 'WYSIWYG',
 				'type' => 'wysiwyg',
 			],
+			[
+				'id'      => 'e2e_block_editor_wysiwyg_clone',
+				'name'    => 'Cloneable WYSIWYG',
+				'type'    => 'wysiwyg',
+				'clone'   => true,
+				'options' => [ 'tinymce' => true ],
+			],
 		],
 	];
 	$meta_boxes[] = [

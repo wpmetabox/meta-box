@@ -46,7 +46,9 @@ class RWMB_Wysiwyg_Field extends RWMB_Field {
 
 		// In the block editor, wysiwyg.js initializes editors after meta boxes are moved. Don't let WordPress initialize them too.
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-		if ( $screen && $screen->is_block_editor() && is_array( $options['tinymce'] ) ) {
+		if ( $screen && $screen->is_block_editor() && $options['tinymce'] !== false ) {
+			// wp_editor() also accepts `true` for the default settings.
+			$options['tinymce']                 = is_array( $options['tinymce'] ) ? $options['tinymce'] : [];
 			$options['tinymce']['wp_skip_init'] = true;
 		}
 
