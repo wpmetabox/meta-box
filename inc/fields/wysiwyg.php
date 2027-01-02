@@ -44,6 +44,14 @@ class RWMB_Wysiwyg_Field extends RWMB_Field {
 			$options['editor_class'] .= ' rwmb-wysiwyg-required';
 		}
 
+		// In the block editor, wysiwyg.js initializes editors after meta boxes are moved. Don't let WordPress initialize them too.
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( $screen && $screen->is_block_editor() && ! empty( $options['tinymce'] ) ) {
+			// wp_editor() also accepts `true` for the default settings.
+			$options['tinymce']                 = is_array( $options['tinymce'] ) ? $options['tinymce'] : [];
+			$options['tinymce']['wp_skip_init'] = true;
+		}
+
 		wp_editor( $meta, $attributes['id'], $options );
 		echo '<script class="rwmb-wysiwyg-id" type="text/html" data-id="', esc_attr( $attributes['id'] ), '" data-options="', esc_attr( wp_json_encode( $options ) ), '"></script>';
 		echo '<script>if ( typeof rwmb !== "undefined" ) rwmb.$document.trigger( "mb_init_editors" );</script>';

@@ -5,6 +5,10 @@
 	 * Transform textarea into wysiwyg editor.
 	 */
 	function transform() {
+		if ( this.closest( '.rwmb-clone-template' ) ) {
+			return;
+		}
+
 		var $this = $( this ),
 			$wrapper = $this.closest( '.wp-editor-wrap' ),
 			id = $this.attr( 'id' ),
@@ -51,7 +55,7 @@
 		if ( window.quicktags ) {
 			settings.quicktags.id = id;
 			quicktags( $.extend( settings.quicktags, customSettings.quicktags ) );
-			QTags._buttonsInit();
+			QTags._buttonsInit( id );
 		}
 	}
 
