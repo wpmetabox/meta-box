@@ -108,6 +108,6 @@ class RWMB_Clone {
 	public static function remove_clone_button( array $field ): string {
 		$icon = '<svg viewBox="0 0 20 20" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M10 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16zM13 11.5 11.5 10 13 8.5 11.5 7 10 8.5 8.5 7 7 8.5 8.5 10 7 11.5 8.5 13l1.5-1.5 1.5 1.5z"/></svg>';
 		$text = RWMB_Field::filter( 'remove_clone_button_text', $icon, $field );
-		return '<a href="#" class="rwmb-button remove-clone">' . $text . '</a>';
+		return '<a href="#" class="rwmb-button remove-clone" aria-label="' . esc_attr__( 'Remove', 'meta-box' ) . '">' . $text . '</a>';
 	}
 }
