@@ -223,7 +223,9 @@
 					}
 
 					if ( $el.length ) {
-						$el.closest( '.rwmb-input' ).siblings( '.rwmb-label' ).find( 'label' ).append( '<span class="rwmb-required">*</span>' );
+						$el.closest( '.rwmb-input' ).siblings( '.rwmb-label' ).find( 'label' )
+							.not( ':has(.rwmb-required)' )
+							.append( '<span class="rwmb-required">*</span>' );
 					}
 				} );
 			} );

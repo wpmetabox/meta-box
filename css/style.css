@@ -80,6 +80,9 @@
 .rwmb-button.remove-clone .dashicons {
 	font-size: 20px;
 }
+.rwmb-button.remove-clone svg {
+	display: block;
+}
 .rwmb-button.remove-clone:hover {
 	color: #dc3232;
 }
